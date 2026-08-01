@@ -28,6 +28,19 @@ struct AddSpotView: View {
                 Section("Spot") {
                     TextField("Name", text: $name)
                     TextField("Address", text: $address)
+                    Button {
+                        isFavorite.toggle()
+                    } label: {
+                        HStack {
+                            Text("Favorite")
+                            Spacer()
+                            Image(systemName: isFavorite ? "star.fill" : "star")
+                                .foregroundStyle(isFavorite ? .yellow : .secondary)
+                                .font(.title3)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
                 Section {
                     Button("Save") {

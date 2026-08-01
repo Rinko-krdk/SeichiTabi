@@ -45,11 +45,6 @@ struct CreatePlanView: View {
                 Section("Date") {
                     DatePicker("Trip Date", selection: $date, displayedComponents: .date)
                 }
-                Section("Next Step") {
-                    Text("创建计划后，可以在计划详情页继续添加圣地地点。")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
                 Section {
                     Button {
                         let plan = PilgrimagePlan(

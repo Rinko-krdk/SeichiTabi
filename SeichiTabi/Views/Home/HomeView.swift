@@ -14,6 +14,7 @@ struct HomeView: View {
     private var pendingPlans: [PilgrimagePlan]
     @State private var viewModel = HomeViewModel()
     @Environment(\.modelContext) private var modelContext
+    @State private var selectedPlan: PilgrimagePlan?
 
     private func deletePlan(_ plan: PilgrimagePlan) {
         modelContext.delete(plan)
@@ -59,21 +60,23 @@ struct HomeView: View {
                         .listRowSeparator(.hidden)
                     } else {
                         ForEach(pendingPlans) { plan in
-                            NavigationLink {
-                                PlanDetailView(plan: plan)
-                            } label: {
-                                UnifiedPlanCard(plan: plan)
-                            }
-                            .buttonStyle(.plain)
-                            .swipeActions(edge: .leading, allowsFullSwipe: false) {
-                                Button(role: .destructive) {
-                                    deletePlan(plan)
-                                } label: {
-                                    Label("Delete", systemImage: "trash")
+                            UnifiedPlanCard(plan: plan)
+                                .contentShape(Rectangle())
+                                .onTapGesture {
+                                    selectedPlan = plan
                                 }
-                            }
+                                .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                                    Button(role: .destructive) {
+                                        deletePlan(plan)
+                                    } label: {
+                                        Label("Delete", systemImage: "trash")
+                                    }
+                                }
                         }
                         .listRowSeparator(.hidden)
+                        .navigationDestination(item: $selectedPlan) { plan in
+                            PlanDetailView(plan: plan)
+                        }
                     }
                 }
             }
