@@ -12,7 +12,6 @@ struct PlanDetailView: View {
     
     let plan: PilgrimagePlan
     @State private var viewModel = PlanDetailViewModel()
-    @State private var showAddSpotSheet = false
     @State private var selectedSpot: PilgrimageSpot?
     
     @Environment(\.modelContext) private var modelContext
@@ -29,6 +28,14 @@ struct PlanDetailView: View {
                 if let note = plan.note, !note.isEmpty {
                     Text(note)
                         .foregroundStyle(.secondary)
+                }
+                Button {
+                    plan.isCompleted.toggle()
+                } label: {
+                    Label(
+                        plan.isCompleted ? "Move Back to Active Plans" : "Mark as Completed",
+                        systemImage: plan.isCompleted ? "arrow.uturn.backward" : "checkmark.circle"
+                    )
                 }
             }
             
