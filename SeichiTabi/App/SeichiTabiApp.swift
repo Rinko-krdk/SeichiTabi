@@ -14,7 +14,6 @@ struct SeichiTabiApp: App {
         let schema = Schema([
             PilgrimagePlan.self,
             PilgrimageSpot.self,
-            AnimeWork.self
         ])
         let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
         

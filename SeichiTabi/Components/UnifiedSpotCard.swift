@@ -1,0 +1,98 @@
+//
+//  UnifiedSpotCard.swift
+//  SeichiTabi
+//
+//  Created by Rinko  on 2026/08/03.
+//
+
+import SwiftUI
+
+struct UnifiedSpotCard: View {
+    let spot: PilgrimageSpot
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12)
+                        .fill(spot.isVisited ? Color.green.opacity(0.14) : Color.blue.opacity(0.12))
+                        .frame(width: 46, height: 46)
+
+                    Image(systemName: spot.isVisited ? "checkmark.location.fill" : "mappin.and.ellipse")
+                        .font(.title3)
+                        .foregroundStyle(spot.isVisited ? .green : .blue)
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(spot.name)
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                        .lineLimit(2)
+
+                    if !spot.address.isEmpty {
+                        Text(spot.address)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                    }
+                }
+
+                Spacer()
+
+                if spot.isFavorite {
+                    Image(systemName: "star.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(.yellow)
+                }
+            }
+
+            Divider()
+                .opacity(0.5)
+
+            HStack(spacing: 12) {
+                Label(latitudeText, systemImage: "arrow.up")
+                Label(longitudeText, systemImage: "arrow.right")
+                Spacer()
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+
+            HStack(spacing: 8) {
+                statusBadge(
+                    title: spot.isVisited ? "Visited" : "Not visited",
+                    icon: spot.isVisited ? "checkmark.circle.fill" : "circle",
+                    color: spot.isVisited ? .green : .secondary
+                )
+
+                statusBadge(
+                    title: spot.isFavorite ? "Favorite" : "Normal",
+                    icon: spot.isFavorite ? "star.fill" : "star",
+                    color: spot.isFavorite ? .yellow : .secondary
+                )
+            }
+        }
+        .padding(16)
+        .background(Color(.systemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .shadow(color: Color.black.opacity(0.04), radius: 10, x: 0, y: 4)
+    }
+
+    private var latitudeText: String {
+        String(format: "%.4f", spot.latitude)
+    }
+
+    private var longitudeText: String {
+        String(format: "%.4f", spot.longitude)
+    }
+
+    private func statusBadge(title: String, icon: String, color: Color) -> some View {
+        Label(title, systemImage: icon)
+            .font(.caption)
+            .fontWeight(.medium)
+            .foregroundStyle(color)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(color.opacity(0.12))
+            .clipShape(Capsule())
+    }
+}

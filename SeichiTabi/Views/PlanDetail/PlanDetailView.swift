@@ -6,12 +6,20 @@
 //
 
 import SwiftUI
+import SwiftData
 
 struct PlanDetailView: View {
     
     let plan: PilgrimagePlan
     @State private var viewModel = PlanDetailViewModel()
     @State private var showAddSpotSheet = false
+    @State private var selectedSpot: PilgrimageSpot?
+    
+    @Environment(\.modelContext) private var modelContext
+
+    private func delete(_ spot: PilgrimageSpot) {
+        modelContext.delete(spot)
+    }
     
     var body: some View {
         List {
@@ -30,14 +38,22 @@ struct PlanDetailView: View {
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(plan.spots) { spot in
-                        VStack(alignment: .leading) {
-                            Text(spot.name)
-                            if !spot.address.isEmpty {
-                                Text(spot.address)
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
+                        UnifiedSpotCard(spot: spot)
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                selectedSpot = spot
                             }
-                        }
+                            .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                                Button(role: .destructive) {
+                                    delete(spot)
+                                } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
+                            }
+                    }
+                    .listRowSeparator(.hidden)
+                    .navigationDestination(item: $selectedSpot) { spot in
+                        EditSpotView(spot: spot)
                     }
                 }
             }

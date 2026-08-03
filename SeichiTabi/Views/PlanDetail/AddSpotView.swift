@@ -16,7 +16,6 @@ struct AddSpotView: View {
     @State private var latitude = 100.0
     @State private var longitude = 100.0
     @State private var isFavorite = false
-    @State private var isVisited = false
     
     private var canSave: Bool {
         !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -44,7 +43,7 @@ struct AddSpotView: View {
                 }
                 Section {
                     Button("Save") {
-                        let spot = PilgrimageSpot(name: name, address: address, latitude: latitude, longitude: longitude, isFavorite: isFavorite, isVisited: isVisited)
+                        let spot = PilgrimageSpot(name: name, address: address, latitude: latitude, longitude: longitude, isFavorite: isFavorite)
                         plan.spots.append(spot)
                         dismiss()
                     }
