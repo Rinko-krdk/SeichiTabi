@@ -10,21 +10,18 @@ import SwiftUI
 @Observable
 final class OngoingViewModel {
     var isPilgrimageStarted = false
-    var activeAnime = "BanG Dream! MyGO!!!!!"
-    var totalSpots = 5
-    var completedCount = 1
 
-    func startPilgrimage() {
+    func startPilgrimage(with plan: PilgrimagePlan?) {
+        guard plan != nil else { return }
         isPilgrimageStarted = true
     }
 
-    func endPilgrimage() {
+    func completePilgrimage(_ plan: PilgrimagePlan) {
+        plan.isCompleted = true
         isPilgrimageStarted = false
     }
 
-    func checkInCurrentSpot() {
-        if completedCount < totalSpots {
-            completedCount += 1
-        }
+    func checkIn(_ spot: PilgrimageSpot) {
+        spot.isVisited = true
     }
 }

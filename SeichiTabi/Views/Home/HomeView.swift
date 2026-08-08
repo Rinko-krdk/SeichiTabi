@@ -61,11 +61,12 @@ struct HomeView: View {
                     } else {
                         ForEach(pendingPlans) { plan in
                             UnifiedPlanCard(plan: plan)
+                                .frame(maxWidth: .infinity)
                                 .contentShape(Rectangle())
                                 .onTapGesture {
                                     selectedPlan = plan
                                 }
-                                .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                     Button(role: .destructive) {
                                         deletePlan(plan)
                                     } label: {
@@ -74,11 +75,12 @@ struct HomeView: View {
                                 }
                         }
                         .listRowSeparator(.hidden)
-                        .navigationDestination(item: $selectedPlan) { plan in
-                            PlanDetailView(plan: plan)
-                        }
+                        .listRowBackground(Color.clear)
                     }
                 }
+            }
+            .navigationDestination(item: $selectedPlan) { plan in
+                PlanDetailView(plan: plan)
             }
             .listStyle(.plain)
             .navigationTitle("SeichiTabi") // App name
