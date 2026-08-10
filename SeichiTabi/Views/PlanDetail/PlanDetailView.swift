@@ -50,12 +50,11 @@ struct PlanDetailView: View {
                             .onTapGesture {
                                 selectedSpot = spot
                             }
-                            .swipeActions(edge: .leading, allowsFullSwipe: false) {
-                                Button(role: .destructive) {
-                                    delete(spot)
-                                } label: {
-                                    Label("Delete", systemImage: "trash")
-                                }
+                            .confirmDeleteSwipeAction(
+                                title: "Delete Spot?",
+                                message: "This spot will be removed from the plan."
+                            ) {
+                                delete(spot)
                             }
                     }
                     .listRowSeparator(.hidden)

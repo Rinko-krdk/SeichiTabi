@@ -14,6 +14,12 @@ struct HistoryView: View {
     @Query(filter: #Predicate<PilgrimagePlan> { $0.isCompleted }, sort: \PilgrimagePlan.date, order: .reverse)
     private var completedPlans: [PilgrimagePlan]
     @State private var viewModel = HistoryViewModel()
+    @State private var selectedPlan: PilgrimagePlan?
+    @Environment(\.modelContext) private var modelContext
+    
+    private func deletePlan(_ plan: PilgrimagePlan) {
+        modelContext.delete(plan)
+    }
     
     var body: some View {
         NavigationStack {
@@ -41,6 +47,17 @@ struct HistoryView: View {
                         ForEach(viewModel.filteredPlans(from: completedPlans)) { plan in
                             // Passing the real SwiftData model straight into your UnifiedPlanCard
                             UnifiedPlanCard(plan: plan)
+                                .frame(maxWidth: .infinity)
+                                .contentShape(Rectangle())
+                                .onTapGesture {
+                                    selectedPlan = plan
+                                }
+                                .confirmDeleteSwipeAction(
+                                    title: "Delete Plan?",
+                                    message: "The plan and its spots will be permanently deleted"
+                                ) {
+                                    deletePlan(plan)
+                                }
                         }
                     }
                     .padding(.horizontal)
@@ -48,6 +65,9 @@ struct HistoryView: View {
                 .padding(.vertical)
             }
             .navigationTitle("History Logs")
+            .navigationDestination(item: $selectedPlan) { plan in
+                PlanDetailView(plan: plan)
+            }
             .searchable(text: $viewModel.searchText, prompt: "Search by anime or place")
             .background(Color(.systemGroupedBackground))
         }

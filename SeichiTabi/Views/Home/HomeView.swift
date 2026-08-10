@@ -66,12 +66,11 @@ struct HomeView: View {
                                 .onTapGesture {
                                     selectedPlan = plan
                                 }
-                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                    Button(role: .destructive) {
-                                        deletePlan(plan)
-                                    } label: {
-                                        Label("Delete", systemImage: "trash")
-                                    }
+                                .confirmDeleteSwipeAction(
+                                    title: "Delete Plan?",
+                                    message: "The plan and its spots will be permanently deleted"
+                                ) {
+                                    deletePlan(plan)
                                 }
                         }
                         .listRowSeparator(.hidden)
