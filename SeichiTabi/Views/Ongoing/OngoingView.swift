@@ -19,14 +19,14 @@ struct OngoingView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 if viewModel.isPilgrimageStarted, let selectedPlan {
-                    // State 1: Show the pre-start dashboard before the trip begins.
+                    // State 1: Show the active map and spot radar dashboard.
                     ActivePilgrimageDashboard(plan: selectedPlan)
                 } else {
-                    // State 2: Show the active map and spot radar dashboard.
+                    // State 2: Show the pre-start dashboard before the trip begins.
                     PreStartDashboard(plans: pendingPlans, selectedPlan: $selectedPlan)
                 }
             }
-            .navigationTitle(viewModel.isPilgrimageStarted ? "巡礼进行时" : "准备出发")
+            .navigationTitle(viewModel.isPilgrimageStarted ? "Pilgrimage Ongoing" : "Ready")
             .navigationBarTitleDisplayMode(.inline)
         }
         .onAppear {

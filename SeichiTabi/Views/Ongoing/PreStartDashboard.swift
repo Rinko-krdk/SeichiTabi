@@ -18,11 +18,11 @@ struct PreStartDashboard: View {
             if let selectedPlan {
                 UnifiedPlanCard(plan: selectedPlan)
 
-                Button("切换计划") {
+                Button("Switch Plan") {
                     showPlanPicker = true
                 }
 
-                Button("开始巡礼") {
+                Button("Start Pilgrimage") {
                     viewModel.startPilgrimage(with: selectedPlan)
                 }
             } else {
