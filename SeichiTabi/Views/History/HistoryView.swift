@@ -47,7 +47,6 @@ struct HistoryView: View {
                         ForEach(viewModel.filteredPlans(from: completedPlans)) { plan in
                             // Passing the real SwiftData model straight into your UnifiedPlanCard
                             UnifiedPlanCard(plan: plan)
-                                .frame(maxWidth: .infinity)
                                 .contentShape(Rectangle())
                                 .onTapGesture {
                                     selectedPlan = plan

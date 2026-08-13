@@ -13,11 +13,22 @@ struct PlanDetailView: View {
     let plan: PilgrimagePlan
     @State private var viewModel = PlanDetailViewModel()
     @State private var selectedSpot: PilgrimageSpot?
+    @State private var showMap = false
     
     @Environment(\.modelContext) private var modelContext
 
     private func delete(_ spot: PilgrimageSpot) {
+        if let index = plan.spots.firstIndex(where: { $0 === spot }) {
+            plan.spots.remove(at: index)
+        }
+        
         modelContext.delete(spot)
+        
+        do {
+            try modelContext.save()
+        } catch {
+            print("Failed to delete spot: \(error)")
+        }
     }
     
     var body: some View {
@@ -58,8 +69,26 @@ struct PlanDetailView: View {
                             }
                     }
                     .listRowSeparator(.hidden)
-                    .navigationDestination(item: $selectedSpot) { spot in
-                        EditSpotView(spot: spot)
+                    .listRowBackground(Color.clear)
+                }
+            }
+            Section("Map") {
+                ZStack {
+                    PlanMapView(spots: plan.spots)
+                        .allowsHitTesting(false)
+
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            showMap = true
+                        }
+                }
+                .frame(height: 240)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .buttonStyle(.plain)
+                .fullScreenCover(isPresented: $showMap) {
+                    NavigationStack {
+                        PlanMapDetailView(spots: plan.spots)
                     }
                 }
             }
@@ -76,6 +105,9 @@ struct PlanDetailView: View {
         }
         .sheet(isPresented: $viewModel.showAddSpotSheet) {
             AddSpotView(plan: plan)
+        }
+        .navigationDestination(item: $selectedSpot) { spot in
+            EditSpotView(spot: spot)
         }
     }
 }

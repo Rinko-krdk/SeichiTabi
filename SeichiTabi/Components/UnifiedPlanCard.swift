@@ -48,6 +48,7 @@ struct UnifiedPlanCard: View {
             }
         }
         .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.systemBackground))
         .cornerRadius(24)
         .shadow(color: Color.black.opacity(0.03), radius: 10, x: 0, y: 5)

@@ -49,10 +49,9 @@ struct UnifiedSpotCard: View {
             Divider()
                 .opacity(0.5)
 
-            HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 6) {
                 Label(latitudeText, systemImage: "arrow.up")
                 Label(longitudeText, systemImage: "arrow.right")
-                Spacer()
             }
             .font(.caption)
             .foregroundStyle(.secondary)
@@ -72,6 +71,7 @@ struct UnifiedSpotCard: View {
             }
         }
         .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.systemBackground))
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .shadow(color: Color.black.opacity(0.04), radius: 10, x: 0, y: 4)

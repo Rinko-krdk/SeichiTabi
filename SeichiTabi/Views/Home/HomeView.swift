@@ -61,7 +61,6 @@ struct HomeView: View {
                     } else {
                         ForEach(pendingPlans) { plan in
                             UnifiedPlanCard(plan: plan)
-                                .frame(maxWidth: .infinity)
                                 .contentShape(Rectangle())
                                 .onTapGesture {
                                     selectedPlan = plan
