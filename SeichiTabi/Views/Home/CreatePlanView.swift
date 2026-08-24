@@ -16,6 +16,7 @@ struct CreatePlanView: View {
     @State private var destination = ""
     @State private var note = ""
     @State private var date = Date()
+    @State private var importViewModel = ImportPlanViewModel()
     private var trimmedAnimeTitle: String {
         animeTitle.trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -44,6 +45,36 @@ struct CreatePlanView: View {
                 }
                 Section("Date") {
                     DatePicker("Trip Date", selection: $date, displayedComponents: .date)
+                }
+                Section("Import from Anitabi") {
+                    TextField("Bangumi ID", text: $importViewModel.subjectIDText)
+                    
+                    Button("Import") {
+                        Task {
+                            await importViewModel.importBangumi()
+                        }
+                    }
+                    
+                    if importViewModel.isLoading {
+                        ProgressView()
+                    }
+                    
+                    if let errorMessage = importViewModel.errorMessage {
+                        Text(errorMessage)
+                            .foregroundStyle(.red)
+                    }
+                    
+                    if let plan = importViewModel.importedPlan {
+                        Text(plan.animeTitle)
+                        Text("\(plan.spots.count) Spots")
+                    }
+                    
+                    if let plan = importViewModel.importedPlan {
+                        Button("Save Imported Plan") {
+                            modelContext.insert(plan)
+                            dismiss()
+                        }
+                    }
                 }
                 Section {
                     Button {
