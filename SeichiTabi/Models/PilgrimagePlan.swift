@@ -21,6 +21,7 @@ class PilgrimagePlan {
     var date: Date // Using real Date object instead of String for powerful scheduling
     var note: String?
     var isCompleted: Bool // The powerhouse for SwiftData queries
+    var coverImageURL: String?
     
     // 3. Elegant Mapping: Convert the backend Bool to your frontend PlanStatus tag
     var status: PlanStatus {
@@ -29,7 +30,7 @@ class PilgrimagePlan {
     }
     
     // Designated initializer for SwiftData
-    init(animeTitle: String, destination: String, date: Date, note: String? = nil, isCompleted: Bool = false) {
+    init(animeTitle: String, destination: String, date: Date, note: String? = nil, isCompleted: Bool = false, coverImageURL: String? = nil) {
         self.id = UUID()
         self.animeTitle = animeTitle
         self.destination = destination
@@ -37,5 +38,6 @@ class PilgrimagePlan {
         self.isCompleted = isCompleted
         self.note = note
         self.spots = [] // Initialize an empty array for spots
+        self.coverImageURL = coverImageURL
     }
 }

@@ -14,7 +14,8 @@ final class PilgrimageImportRepository {
             destination: response.city ?? "",
             date: Date(),
             note: nil,
-            isCompleted: false
+            isCompleted: false,
+            coverImageURL: response.cover
         )
         
         plan.spots = makeSpots(from: response)
@@ -31,7 +32,8 @@ final class PilgrimageImportRepository {
                 name: point.cn ?? point.name,
                 address: response.city ?? "",
                 latitude: point.geo[0],
-                longitude: point.geo[1]
+                longitude: point.geo[1],
+                imageURL: point.image
             )
         }
     }

@@ -13,15 +13,8 @@ struct UnifiedSpotCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 12) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 12)
-                        .fill(spot.isVisited ? Color.green.opacity(0.14) : Color.blue.opacity(0.12))
-                        .frame(width: 46, height: 46)
-
-                    Image(systemName: spot.isVisited ? "checkmark.location.fill" : "mappin.and.ellipse")
-                        .font(.title3)
-                        .foregroundStyle(spot.isVisited ? .green : .blue)
-                }
+                
+                spotThumbnail
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text(spot.name)
@@ -95,4 +88,46 @@ struct UnifiedSpotCard: View {
             .background(color.opacity(0.12))
             .clipShape(Capsule())
     }
+    
+    private var spotThumbnail: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 12)
+                .fill(Color.blue.opacity(0.12))
+                .frame(width: 120, height: 80)
+
+            
+            if let imageURLString = spot.imageURL,
+               let url = URL(string: imageURLString) {
+
+                AsyncImage(url: url) { phase in
+                    switch phase {
+                    case .empty:
+                        ProgressView()
+
+                    case .success(let image):
+                        image
+                            .resizable()
+                            .scaledToFill()
+
+                    case .failure:
+                        fallbackThumbnail
+
+                    @unknown default:
+                        fallbackThumbnail
+                    }
+                }
+            } else {
+                fallbackThumbnail
+            }
+        }
+        .frame(width: 120, height: 80)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+    
+    private var fallbackThumbnail: some View {
+        Image(systemName: "photo")
+            .font(.title2)
+            .foregroundStyle(.secondary)
+    }
 }
+
