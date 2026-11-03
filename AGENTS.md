@@ -1,0 +1,36 @@
+# SeichiTabi agent instructions
+
+SeichiTabi is an iOS anime pilgrimage planner using SwiftUI, Observation, SwiftData and MapKit. Read [architecture](docs/ARCHITECTURE.md) and the relevant [roadmap](docs/ROADMAP.md) milestone before substantial work. Verify claims against source and Git; roadmap entries are not proof of runtime behavior.
+
+## Architecture and ownership
+
+- Preserve the existing lightweight MVVM architecture and source directories.
+- Models describe persisted domain data. Views own UI composition, bindings, `@Query` and currently some ModelContext mutations. ViewModels own presentation state and coordinate actions. Services encapsulate external APIs/framework work. The import repository currently maps DTOs to models; it is not a persistence abstraction.
+- Components are reusable presentation; utilities are small supporting functions. Add layers only for a concrete maintenance need.
+- Prefer focused, explainable changes and existing Apple frameworks. Explain a new dependency's need and trade-offs before adding it; avoid unrelated upgrades.
+- The developer retains ownership of core logic. Explain significant state transitions, data flow, persistence rules and design decisions. Respect requests for guidance or partial implementation.
+
+## Persistence and data integrity
+
+- Trace model → context → mutation → save/observation → UI when debugging SwiftData.
+- Review relationship ownership, inverses and delete rules before model changes. Test deletion and save/reload behavior with isolated stores; do not reset existing user data to hide migration problems.
+- Review compatibility with existing stores for schema changes. Do not assume a successful build verifies migration or persistence.
+- Distinguish durable state from temporary UI state. Define consistency rules for `isVisited` and Visit Logs before changing either.
+- Report save failures to the user when implementing persistence flows; do not silently treat failure as success.
+
+## Planning and verification
+
+Keep minor fixes lightweight. For significant features, persistence changes or refactors, explain scope, acceptance criteria, affected layers and verification before editing. Proceed within existing authorization; respect explicit approval gates.
+
+Use the commands in README. Run relevant available checks and inspect the final diff. Add meaningful business tests for risky behavior; template tests do not verify business logic. For persistence changes include save/reload, relationships and deletion checks; for maps include empty and invalid-coordinate cases. Report passed, failed, blocked and unexecuted checks separately. Manual/device checks remain necessary where automation cannot establish behavior.
+
+Preserve pre-existing changes, including staged content. Do not commit, push, change remotes or perform destructive operations without explicit authorization.
+
+## Documentation and session workflow
+
+- README: setup, commands and project entry points.
+- ARCHITECTURE: actual architecture and significant decisions; label proposals.
+- ROADMAP: meaningful progress, acceptance criteria, blockers and next steps. Separate implemented from verified.
+- Use global `$daily-starter` and `$wrap-up` when requested; do not duplicate their procedures here.
+- Lifecycle: Daily Starter → task selection → planning → implementation → verification → human review → Wrap-up → authorized commit/push.
+- Do not create or maintain a repository development journal. Git records committed changes; personal session notes belong in Obsidian and are copied manually.

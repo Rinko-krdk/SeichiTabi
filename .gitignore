@@ -15,3 +15,12 @@ build/
 *.ipa
 *.dSYM/
 
+# Local caches, generated results and credentials
+.codex-derived-data/
+*.xcresult/
+.env
+.env.*
+!.env.example
+*.p12
+*.mobileprovision
+# Keep source, project docs, shared Xcode configuration and agent instructions tracked.
