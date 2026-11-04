@@ -1,46 +1,36 @@
-//
-//  SpotMapView.swift
-//  SeichiTabi
-//
-//  Created by Rinko  on 2026/08/13.
-//
-
 import SwiftUI
 import MapKit
 
 struct SpotMapView: View {
-    
     let name: String
     let latitude: Double
     let longitude: Double
-    
     @State private var position: MapCameraPosition = .automatic
-    
-    private var coordinate: CLLocationCoordinate2D {
-        CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+
+    private var coordinate: SpotCoordinate {
+        SpotCoordinate(latitude: latitude, longitude: longitude)
     }
-    
+
     var body: some View {
-        Map(position: $position) {
-            Marker(name, coordinate: coordinate)
-        }
-        .onAppear {
-            updateCamera()
-        }
-        .onChange(of: latitude) {
-            updateCamera()
-        }
-        .onChange(of: longitude) {
-            updateCamera()
+        Group {
+            if coordinate.isValid {
+                Map(position: $position) {
+                    Marker(name, coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
+                }
+                .onAppear { updateCamera() }
+                .onChange(of: coordinate) { updateCamera() }
+            } else {
+                ContentUnavailableView("Map Unavailable", systemImage: "mappin.slash",
+                                       description: Text("Enter valid coordinates to show this spot."))
+            }
         }
     }
-    
+
     private func updateCamera() {
-        position = .region(
-            MKCoordinateRegion(
-                center: coordinate,
-                span: MKCoordinateSpan(latitudeDelta: 0.08, longitudeDelta: 0.08)
-            )
-        )
+        guard coordinate.isValid else { return }
+        position = .region(MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
+            span: MKCoordinateSpan(latitudeDelta: 0.08, longitudeDelta: 0.08)
+        ))
     }
 }

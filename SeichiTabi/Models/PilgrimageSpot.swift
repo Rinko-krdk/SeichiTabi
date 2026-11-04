@@ -17,6 +17,7 @@ final class PilgrimageSpot {
     var isFavorite: Bool
     var isVisited: Bool
     var imageURL: String?
+    @Relationship(deleteRule: .cascade, inverse: \VisitLog.spot)
     var visitLogs: [VisitLog]
     
     init(name: String, address: String, latitude: Double, longitude: Double, isFavorite: Bool = false, isVisited: Bool = false, imageURL: String? = nil) {

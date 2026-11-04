@@ -53,7 +53,7 @@ struct VisitLogTests {
         try context.save()
         let date = Date(timeIntervalSince1970: 1_780_000_000)
 
-        try VisitLogSaveService().save(for: first, date: date, notes: "A good visit", rating: 5, in: context)
+        try VisitLogSaveService().save(for: first, date: date, notes: "A good visit", in: context)
         #expect(plan.spots.filter(\.isVisited).count == 1)
         #expect(first.visitLogs.count == 1)
         #expect(!second.isVisited && second.visitLogs.isEmpty)
@@ -62,7 +62,6 @@ struct VisitLogTests {
         let log = try #require(reader.fetch(FetchDescriptor<VisitLog>()).first)
         #expect(log.date == date)
         #expect(log.notes == "A good visit")
-        #expect(log.rating == 5)
         #expect(log.spot.isVisited)
         #expect(log.spot.visitLogs.count == 1)
         #expect(log.spot.visitLogs.first?.id == log.id)
@@ -80,7 +79,7 @@ struct VisitLogTests {
         context.insert(target)
         context.insert(other)
         if hasExistingLog {
-            try VisitLogSaveService().save(for: target, date: .now, notes: "Existing", rating: 2, in: context)
+            try VisitLogSaveService().save(for: target, date: .now, notes: "Existing", in: context)
         }
         target.isVisited = wasVisited
         try context.save()
@@ -88,7 +87,7 @@ struct VisitLogTests {
         other.name = "Pending edit"
         let failing = VisitLogSaveService(persist: { _ in throw SaveFailure.simulated })
         #expect(throws: SaveFailure.self) {
-            try failing.save(for: target, date: .now, notes: "Retry me", rating: 4, in: context)
+            try failing.save(for: target, date: .now, notes: "Retry me", in: context)
         }
         #expect(target.isVisited == wasVisited)
         #expect(target.visitLogs.map(\.id) == existingIDs)
@@ -103,7 +102,7 @@ struct VisitLogTests {
         #expect(reloaded.visitLogs.map(\.id) == existingIDs)
         #expect(try reader.fetch(FetchDescriptor<PilgrimageSpot>()).contains { $0.name == "Pending edit" })
 
-        try VisitLogSaveService().save(for: target, date: .now, notes: "Retry me", rating: 4, in: context)
+        try VisitLogSaveService().save(for: target, date: .now, notes: "Retry me", in: context)
         let retryReader = ModelContext(store)
         let logs = try retryReader.fetch(FetchDescriptor<VisitLog>())
         #expect(logs.count == existingIDs.count + 1)
@@ -123,7 +122,7 @@ struct VisitLogTests {
             let context = ModelContext(store)
             let target = spot()
             context.insert(target)
-            try VisitLogSaveService().save(for: target, date: date, notes: "", rating: 3, in: context)
+            try VisitLogSaveService().save(for: target, date: date, notes: "", in: context)
             return try #require(target.visitLogs.first?.id)
         }
         let savedID = try write()
@@ -132,7 +131,7 @@ struct VisitLogTests {
         let logs = try reader.fetch(FetchDescriptor<VisitLog>())
         let log = try #require(logs.first)
         #expect(logs.count == 1 && log.id == savedID)
-        #expect(log.date == date && log.notes == "" && log.rating == 3)
+        #expect(log.date == date && log.notes == "")
         #expect(log.spot.name == "Station" && log.spot.isVisited)
         #expect(log.spot.visitLogs.count == 1)
     }

@@ -17,6 +17,8 @@ struct CreatePlanView: View {
     @State private var note = ""
     @State private var date = Date()
     @State private var importViewModel = ImportPlanViewModel()
+    @State private var importSaveError: String?
+    @State private var didSaveImport = false
     private var trimmedAnimeTitle: String {
         animeTitle.trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -55,6 +57,8 @@ struct CreatePlanView: View {
                         }
                     }
                     
+                    .disabled(importViewModel.isLoading)
+
                     if importViewModel.isLoading {
                         ProgressView()
                     }
@@ -67,13 +71,23 @@ struct CreatePlanView: View {
                     if let plan = importViewModel.importedPlan {
                         Text(plan.animeTitle)
                         Text("\(plan.spots.count) Spots")
+                        if importViewModel.skippedSpotCount > 0 {
+                            Text("Skipped \(importViewModel.skippedSpotCount) spots with invalid or missing coordinates.")
+                                .foregroundStyle(.secondary)
+                        }
                     }
                     
                     if let plan = importViewModel.importedPlan {
                         Button("Save Imported Plan") {
-                            modelContext.insert(plan)
-                            dismiss()
+                            do {
+                                try ImportedPlanSaveService().save(plan, in: modelContext)
+                                didSaveImport = true
+                                dismiss()
+                            } catch {
+                                importSaveError = "The imported plan couldn't be saved. Please try again.\n\(error.localizedDescription)"
+                            }
                         }
+                        .disabled(importViewModel.isLoading || didSaveImport)
                     }
                 }
                 Section {
@@ -95,6 +109,9 @@ struct CreatePlanView: View {
                 }
             }
             .navigationTitle("New Pilgrimage")
+            .operationError("Couldn't Save Imported Plan", message: $importSaveError)
+            .onDisappear { importViewModel.cancelImport() }
+            .onChange(of: importViewModel.importedPlan?.id) { didSaveImport = false }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {

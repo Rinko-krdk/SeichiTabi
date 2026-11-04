@@ -6,8 +6,7 @@ nonisolated enum PlanMapLayout {
         let longitude: Double
 
         var isValid: Bool {
-            latitude.isFinite && longitude.isFinite
-                && (-90...90).contains(latitude) && (-180...180).contains(longitude)
+            SpotCoordinate(latitude: latitude, longitude: longitude).isValid
         }
 
         var location: CLLocationCoordinate2D {

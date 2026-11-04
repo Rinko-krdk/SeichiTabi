@@ -9,7 +9,6 @@ struct VisitLogEditorView: View {
 
     @State private var visitDate = Date()
     @State private var notes = ""
-    @State private var rating = 3
     @State private var saveError: String?
     @State private var didSave = false
 
@@ -23,12 +22,6 @@ struct VisitLogEditorView: View {
 
                 Section("Visit") {
                     DatePicker("Visit Date", selection: $visitDate, displayedComponents: .date)
-
-                    Picker("Rating", selection: $rating) {
-                        ForEach(1...5, id: \.self) { value in
-                            Text("\(value)").tag(value)
-                        }
-                    }
 
                     TextField("Notes", text: $notes, axis: .vertical)
                 }
@@ -61,7 +54,7 @@ struct VisitLogEditorView: View {
         guard !didSave else { return }
         do {
             try VisitLogSaveService().save(
-                for: spot, date: visitDate, notes: notes, rating: rating, in: modelContext
+                for: spot, date: visitDate, notes: notes, in: modelContext
             )
             didSave = true
             dismiss()

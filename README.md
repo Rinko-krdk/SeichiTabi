@@ -4,9 +4,9 @@ An iOS app for planning anime pilgrimage trips and recording visits. Currently a
 
 ## Current capabilities
 
-Source includes plan creation/deletion and completion status, spot creation/editing/deletion, favorite/visited flags, plan and spot maps, ongoing dashboards, completed-plan history/search, and Anitabi import with remote images. These flows still need business-level verification. Visit Log supports entry, cancellation and explicit saving with error feedback and retry. Saved-log display is still unfinished; see ROADMAP for remaining work and verification limits. Camera, location detection and reusable templates are not implemented.
+Source includes plan creation/deletion and completion status, spot creation/editing/deletion, favorite/visited flags, plan and spot maps, ongoing dashboards, completed-plan history/search, and Anitabi import with remote images. These flows still need business-level verification. Visit Log stores date and notes without a rating, and supports entry, cancellation and explicit saving with error feedback and retry. Saved logs are displayed read-only in the spot editor, reached through plan detail from Home or History; display acceptance remains developer-run. See ROADMAP for remaining work and verification limits. Camera, location detection and reusable templates are not implemented.
 
-Ongoing now has a scrollable Ready page, persistent pending/ongoing/completed plan states, Stop/Resume and confirmed completion. Multiple plans can remain ongoing; reopening the app returns to Ready. The active dashboard includes a map with visit-status markers and an expanded view. Invalid coordinates are excluded from plan maps; coordinate entry still needs validation. UI acceptance remains developer-run.
+Ongoing now has a scrollable Ready page, persistent pending/ongoing/completed plan states, Stop/Resume and confirmed completion. Multiple plans can remain ongoing; reopening the app returns to Ready. The active dashboard includes a map with visit-status markers and an expanded view. Manual spot entry validates required decimal coordinates before explicitly saving; imports skip invalid coordinates and report counts. Plan and spot maps exclude invalid coordinates. Plan/spot deletion explicitly saves and cascades through visit logs, with visible failure feedback and targeted recovery. UI acceptance remains developer-run.
 
 See [ROADMAP](docs/ROADMAP.md) for status and acceptance criteria, [ARCHITECTURE](docs/ARCHITECTURE.md) for data flow, and [AGENTS](AGENTS.md) for project instructions.
 
@@ -33,7 +33,7 @@ Run business checks on macOS without Simulator:
 python3 scripts/test_host.py
 ```
 
-The script uses Python 3 and Xcode's Swift toolchain. It copies unchanged models, state/save logic and map-layout helpers into a disposable Swift package with no external dependencies, runs the VisitLog/Ongoing/map/migration tests and removes the temporary package. macOS SwiftData results do not establish iOS runtime or UI behavior. The migration fixture represents the pre-hasStarted schema with VisitLog, not every historical store version.
+The script uses Python 3 and Xcode's Swift toolchain. It copies unchanged models, state/save logic and map-layout helpers into a disposable Swift package with no external dependencies, runs the VisitLog/Ongoing/map/migration tests and removes the temporary package. macOS SwiftData results do not establish iOS runtime or UI behavior. Migration fixtures represent the pre-hasStarted schema with VisitLog, the subsequent rated schema and the rating-free schema before explicit log relationships; they do not represent every historical store version.
 
 For developer-run tests, choose an installed simulator name/runtime; this example uses the audit environment:
 
@@ -41,7 +41,7 @@ For developer-run tests, choose an installed simulator name/runtime; this exampl
 xcodebuild -quiet -project SeichiTabi.xcodeproj -scheme SeichiTabi -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5' -derivedDataPath /private/tmp/SeichiTabiDerivedData -only-testing:SeichiTabiTests CODE_SIGNING_ALLOWED=NO test
 ```
 
-Remove `-only-testing:SeichiTabiTests` to include UI tests. Business tests cover VisitLog saving/retry, Ongoing transitions and selection, store reopening, adding hasStarted to a legacy-schema fixture and map coordinates. The original unit example remains empty, and UI tests cover launch/screenshot/performance only. No business coverage percentage has been measured. PlanStatus is explicitly nonisolated; the prior status/Equatable warning no longer appears in the current build.
+Remove `-only-testing:SeichiTabiTests` to include UI tests. Business tests cover VisitLog saving/retry, Ongoing transitions and selection, store reopening, rated/unrated schema migration, graph deletion and failure recovery, spot saves, coordinate parsing/ranges, import mapping and stale/cancelled responses. Import tests inject responses without calling the live API. The original unit example remains empty, and UI tests cover launch/screenshot/performance only. No business coverage percentage has been measured. PlanStatus is explicitly nonisolated; the prior status/Equatable warning no longer appears in the current build.
 
 ## Structure
 

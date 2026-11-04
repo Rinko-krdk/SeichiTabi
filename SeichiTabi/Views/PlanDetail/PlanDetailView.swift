@@ -16,20 +16,17 @@ struct PlanDetailView: View {
     @State private var showMap = false
     @State private var confirmCompletion = false
     @State private var statusError: String?
+    @State private var errorTitle = "Couldn't Save Plan"
     
     @Environment(\.modelContext) private var modelContext
 
     private func delete(_ spot: PilgrimageSpot) {
-        if let index = plan.spots.firstIndex(where: { $0 === spot }) {
-            plan.spots.remove(at: index)
-        }
-        
-        modelContext.delete(spot)
-        
         do {
-            try modelContext.save()
+            try PilgrimageDeleteService().delete(spot, from: plan, in: modelContext)
+            if selectedSpot === spot { selectedSpot = nil }
         } catch {
-            print("Failed to delete spot: \(error)")
+            errorTitle = "Couldn't Delete Spot"
+            statusError = "The spot couldn't be deleted. Please try again.\n\(error.localizedDescription)"
         }
     }
     
@@ -72,7 +69,7 @@ struct PlanDetailView: View {
                             }
                             .confirmDeleteSwipeAction(
                                 title: "Delete Spot?",
-                                message: "This spot will be removed from the plan."
+                                message: "This spot and all its visit logs will be permanently deleted."
                             ) {
                                 delete(spot)
                             }
@@ -109,7 +106,7 @@ struct PlanDetailView: View {
         } message: {
             Text("This plan will move to History. Your spots and visit logs will be kept.")
         }
-        .alert("Couldn't Save Plan", isPresented: Binding(
+        .alert(errorTitle, isPresented: Binding(
             get: { statusError != nil },
             set: { if !$0 { statusError = nil } }
         )) {
@@ -138,6 +135,7 @@ struct PlanDetailView: View {
         do {
             try PlanStatusSaveService().save(status, for: plan, in: modelContext)
         } catch {
+            errorTitle = "Couldn't Save Plan"
             statusError = "Your plan couldn't be saved. Please try again.\n\(error.localizedDescription)"
         }
     }

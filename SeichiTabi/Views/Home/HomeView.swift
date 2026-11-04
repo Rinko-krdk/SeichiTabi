@@ -16,8 +16,15 @@ struct HomeView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var selectedPlan: PilgrimagePlan?
 
+    @State private var deleteError: String?
+
     private func deletePlan(_ plan: PilgrimagePlan) {
-        modelContext.delete(plan)
+        do {
+            try PilgrimageDeleteService().delete(plan, in: modelContext)
+            if selectedPlan === plan { selectedPlan = nil }
+        } catch {
+            deleteError = "The plan couldn't be deleted. Please try again.\n\(error.localizedDescription)"
+        }
     }
     
     private var createPlanCard: some View {
@@ -67,7 +74,7 @@ struct HomeView: View {
                                 }
                                 .confirmDeleteSwipeAction(
                                     title: "Delete Plan?",
-                                    message: "The plan and its spots will be permanently deleted"
+                                    message: "The plan, its spots and all their visit logs will be permanently deleted."
                                 ) {
                                     deletePlan(plan)
                                 }
@@ -95,6 +102,7 @@ struct HomeView: View {
                 }
             }
         }
+        .operationError("Couldn't Delete Plan", message: $deleteError)
         .sheet(isPresented: $viewModel.showCreatePlanSheet) {
             CreatePlanView()
         }

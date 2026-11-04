@@ -24,7 +24,7 @@ struct OngoingTests {
         let trip = plan()
         context.insert(trip)
         let spot = try #require(trip.spots.first)
-        try VisitLogSaveService().save(for: spot, date: .now, notes: "Memory", rating: 4, in: context)
+        try VisitLogSaveService().save(for: spot, date: .now, notes: "Memory", in: context)
         let logID = try #require(spot.visitLogs.first?.id)
         let model = OngoingViewModel()
 
@@ -66,7 +66,7 @@ struct OngoingTests {
         let trip = plan()
         context.insert(trip)
         let spot = try #require(trip.spots.first)
-        try VisitLogSaveService().save(for: spot, date: .now, notes: "Keep me", rating: 3, in: context)
+        try VisitLogSaveService().save(for: spot, date: .now, notes: "Keep me", in: context)
         let model = OngoingViewModel()
         #expect(model.startPilgrimage(with: trip, in: context))
         #expect(try context.fetchCount(FetchDescriptor<PilgrimagePlan>(predicate: #Predicate { $0.isCompleted })) == 0)

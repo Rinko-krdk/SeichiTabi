@@ -13,11 +13,10 @@ struct VisitLogSaveService {
         for spot: PilgrimageSpot,
         date: Date,
         notes: String,
-        rating: Int,
         in context: ModelContext
     ) throws {
         let wasVisited = spot.isVisited
-        let log = VisitLog(date: date, notes: notes, rating: rating, spot: spot)
+        let log = VisitLog(date: date, notes: notes, spot: spot)
         context.insert(log)
         // SwiftData can infer the inverse; don't append the same log twice.
         if !spot.visitLogs.contains(where: { $0 === log }) {

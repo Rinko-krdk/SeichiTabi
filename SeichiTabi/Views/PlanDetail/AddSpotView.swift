@@ -6,21 +6,40 @@
 //
 
 import SwiftUI
+import SwiftData
 
 struct AddSpotView: View {
     let plan: PilgrimagePlan
     
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
+    @State private var saveError: String?
     @State private var name = ""
     @State private var address = ""
-    @State private var latitude = 100.0
-    @State private var longitude = 100.0
+    @State private var latitude = ""
+    @State private var longitude = ""
     @State private var isFavorite = false
     
     private var canSave: Bool {
-        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && coordinate != nil
     }
     
+    private var coordinate: SpotCoordinate? {
+        SpotCoordinate.from(latitude: latitude, longitude: longitude)
+    }
+
+    private func save() {
+        guard let coordinate, canSave else { return }
+        let draft = SpotDraft(name: name, address: address, coordinate: coordinate,
+                              isFavorite: isFavorite, isVisited: false)
+        do {
+            try SpotSaveService().add(draft, to: plan, in: modelContext)
+            dismiss()
+        } catch {
+            saveError = "Your spot couldn't be saved. Your entries are still here. Please try again.\n\(error.localizedDescription)"
+        }
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -41,16 +60,14 @@ struct AddSpotView: View {
                     }
                     .buttonStyle(.plain)
                 }
+                CoordinateFields(latitude: $latitude, longitude: $longitude)
                 Section {
-                    Button("Save") {
-                        let spot = PilgrimageSpot(name: name, address: address, latitude: latitude, longitude: longitude, isFavorite: isFavorite)
-                        plan.spots.append(spot)
-                        dismiss()
-                    }
-                    .disabled(!canSave)
+                    Button("Save", action: save)
+                        .disabled(!canSave)
                 }
             }
             .navigationTitle("New Spot")
+            .operationError("Couldn't Save Spot", message: $saveError)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {

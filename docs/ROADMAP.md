@@ -16,9 +16,21 @@ This is maintained project state, not a session journal. Status is based on sour
 - Ongoing plan selection, dashboard progress, start/end actions; completed-plan history and search.
 - Plan and spot map previews/details; remote image display.
 - Anitabi import service, decoding and model mapping. Live API behavior, malformed payloads, error handling and offline behavior need checks.
-- SwiftData disk storage. Relaunch, relationship deletion and upgrade behavior need focused tests.
+- SwiftData disk storage has focused macOS save/reopen, relationship deletion and migration tests. iOS runtime, UI and broader historical upgrades remain pending.
 
-## Active Development — Ready / Ongoing refinement
+## Active Development — Local data reliability
+
+Objective: make plan/spot/log ownership explicit and prevent invalid coordinates from entering manual/import saves. Implementation is complete; developer acceptance remains pending.
+
+- Plan deletion cascades to spots and logs; spot deletion cascades only its logs. Home, History and plan detail explicitly save through a focused deletion service, show errors and restore only the targeted graph after failure. Single-log deletion remains deferred.
+- New/edit spot forms require valid finite decimal coordinates (latitude ±90, longitude ±180, including boundaries and 0/0). Spot saving explicitly persists, restores failed changes and keeps drafts visible. Existing invalid values are preserved until corrected; regular preview coordinates are valid.
+- Imports skip short/non-finite/out-of-range coordinates and show skipped counts. Empty/all-invalid results cannot be saved. Request invalidation prevents stale/cancelled results; save revalidates coordinates and reports failures. Both spot-map modes guard invalid data.
+
+Verification: generic iOS Simulator-target build passed on Xcode 27.0; `python3 scripts/test_host.py` passed 34 test functions across eight suites on macOS (including parameterized cases). Coverage includes disk deletion/reopen without orphan logs, zero/multiple-log graphs, failure restoration plus immediate/later retries, unrelated edits, rated/rating-free migrations and ongoing status retention, coordinate parsing/ranges/persistence, import revalidation and stale/cancelled responses. No remaining automated failures. No Simulator-dependent tests or interactive UI checks were executed; prior milestone results below are historical.
+
+Developer checklist: confirm/cancel plan and spot deletion, restart and verify removed logs; delete the selected ongoing plan and return to Ready; enter negative/zero/boundary/invalid coordinates and correct old values; verify mixed/all-invalid import feedback, save/retry and map unavailable states; inspect large text, dark appearance and iPad. iOS upgrades and older pre-VisitLog stores remain unverified.
+
+## Previous milestone — Ready / Ongoing refinement
 
 Objective: provide a consistent Ready page, resumable plans and an active map. Implementation is complete; developer acceptance checks remain pending below.
 
@@ -33,35 +45,39 @@ Verification:
 
 - Generic iOS Simulator-target app build and unit-test build-for-testing passed on Xcode 27.0. Neither launches Simulator. The prior PlanStatus/Equatable actor-isolation warning no longer appears after explicitly making the value enum nonisolated.
 - `python3 scripts/test_host.py` passed: 17 test functions across Ongoing, map, migration and existing VisitLog suites on macOS (including the parameterized failure cases). Tests cover transitions, progress/log preservation, independent ongoing plans, invalid starts, completion/history/reopening, failure recovery, disk reopening, deleting a stopped plan without logs and coordinate filtering.
-- The migration test opens a snapshot of the pre-hasStarted working schema (with VisitLog) and verifies retained plan IDs/status, spots and visit logs after adding the defaulted field. This passed on macOS; iOS migration and older pre-VisitLog stores remain unverified. Log deletion semantics remain deferred.
+- The migration test opens a snapshot of the pre-hasStarted working schema (with VisitLog) and verifies retained plan IDs/status, spots and visit logs after adding the defaulted field. This passed on macOS; iOS migration and older pre-VisitLog stores remain unverified. At that stage log deletion semantics were deferred; the Local data reliability section above defines cascading ownership.
 - No Simulator-dependent tests or interactive UI checks were executed in this work. macOS results are not iOS runtime acceptance.
 
 Pending developer acceptance: Start → Stop → Resume with existing progress; switch between multiple ongoing plans; force-quit/relaunch into Ready; complete to History and reopen to pending; pan/zoom and expand maps, including invalid-coordinate data; confirm dark appearance, large text and iPad layouts. For iOS unit tests, use the developer-run command in README. Pending manual checks do not block further implementation.
 
-Next actions: collect developer test results and address concrete issues, then return to VisitLog record display. Camera/photos remain outside this change.
+Next actions: collect developer test results and address concrete issues, collect deletion/coordinate/record-display acceptance results and verify older pre-VisitLog stores. Camera/photos remain outside this change.
 
 ## In progress: M1 — Text/date Visit Log vertical slice
 
-Check-in connects to the selected spot's editor and explicitly saves date, notes and rating with failure recovery, visible error feedback and retry. Cancel paths only dismiss the editor. Save failure restores the original visited flag and removes the new log while preserving existing logs and unrelated pending changes. Saved-log display and the remaining acceptance checks are still unfinished.
+Check-in connects to the selected spot's editor and explicitly saves date and notes with failure recovery, visible error feedback and retry. Cancel paths only dismiss the editor. Save failure restores the original visited flag and removes the new log while preserving existing logs and unrelated pending changes. Saved logs now appear read-only in the existing spot editor; display acceptance and the remaining data-integrity work are pending.
 
 Automated verification covers selection/cancellation state, save/reload and progress, failure/retry with and without prior logs and visited status, and isolated disk-store reopening. It does not exercise the actual Cancel button, swipe dismissal, fresh drafts, error alerts or visual progress updates. Interactive checks remain pending developer testing. Going forward, the developer owns manual Simulator/device checks; agents do not request Simulator access or run Simulator-dependent tests unless explicitly requested (see AGENTS).
 
+Record-display implementation checks: generic iOS Simulator-target build passed on Xcode 27.0, and `python3 scripts/test_host.py` passed all 17 existing test functions across four suites on macOS. These tests verify the existing business baseline, not the new display UI. The spot editor includes read-only date/notes rows sorted by date descending with a UUID tie-breaker, plus empty/missing-field states and isolated preview fixtures. The display-only change made no schema or save-flow changes; rating removal is tracked separately below. No Simulator-dependent tests or interactive previews were run; display acceptance remains pending developer testing.
+
 Remaining work:
 
+Rating removal: removed the persisted VisitLog rating, initializer/save arguments, editor picker and display. Generic iOS Simulator-target build passed; host checks passed 18 test functions across five suites, including rated/unrated legacy-store migration, preserved IDs/date/notes/relationships, subsequent saving and reopening. Only historical test schemas retain rating. Existing ratings are intentionally discarded; no data reset or relationship/delete-rule change was introduced. iOS upgrade and interactive save/display checks remain developer-run. At rating removal, log deletion semantics were still unverified; the Local data reliability section above defines and tests cascading deletion.
+
 1. Developer: manually verify correct spot presentation, Cancel/swipe dismissal, draft reset on reopening, error feedback and visible progress updates. Include small/large text, dark appearance and iPad checks; this is pending acceptance, not a blocker to further implementation.
-2. Show saved logs from spot detail; defer richer global history until this works.
-3. Define log deletion semantics and test spot/plan deletion. Current rule: log saving marks visited, manual visited changes remain available, and visited spots cannot check in again.
-4. Add representative preview data and verify pre-VisitLog store upgrades without resetting user data.
+2. Developer: verify the implemented read-only Visit Logs section from Home and History, including date/UUID ordering, no logs, missing fields, long notes, relaunch, per-spot isolation and a manually visited spot without logs. Richer global history remains deferred.
+3. Developer: verify confirmed plan/spot deletion and relaunch on iOS, including the selected ongoing plan. Cascading ownership and host checks are implemented. Single-log deletion remains outside scope. Log saving marks visited, manual visited changes remain available, and visited spots cannot check in again.
+4. Verify pre-VisitLog store upgrades without resetting user data. Isolated record-display preview fixtures are implemented; their visual acceptance remains developer-run.
 
 Acceptance: correct spot opens; a log can be saved and viewed after relaunch; failure does not report success; progress updates correctly; deleting a spot/plan has defined tested log behavior; existing stores remain safe. No photos required for this milestone.
 
-Next focused task: implement saved-log display and settle deletion/legacy-store behavior; the developer will verify the entry/save UI separately. No feature implementation is authorized by this roadmap alone.
+Next focused task: collect developer acceptance for the local workflow and verify pre-VisitLog store upgrades; entry/save, record-display, deletion and coordinate UI checks remain developer-owned. No feature implementation is authorized by this roadmap alone.
 
 ## Planned
 
 ### M2 — Reliable local planning and verification
 
-- Replace placeholder coordinate entry; reject latitude outside ±90 and longitude outside ±180, including imported values.
+- Implemented: explicit decimal coordinate fields, shared finite/range validation, visible errors, invalid-import filtering/counts and guarded maps. Developer interaction acceptance remains pending.
 - Add business tests for progress, completion, history filtering and API mapping/error handling; make dependencies injectable only where needed for tests.
 - Verify legacy-store upgrade with fixtures and decide whether explicit schema versioning is needed. Do not require resetting user data.
 - Confirm Ongoing restart/status behavior on iOS using the developer acceptance checks above.
@@ -80,11 +96,11 @@ Deferred beyond core 1.0: cloud sync, achievements, automatic route optimization
 
 ## Known bugs and technical debt
 
-- AddSpotView saves latitude/longitude 100/100 without coordinate inputs; editing/import also lacks coordinate range validation. Preview data includes the same invalid latitude.
-- Spot/log relationships have no explicit inverse/delete policy; orphaning, deletion and old-store behavior are risks requiring tests, not confirmed runtime failures.
+- Existing invalid user coordinates are retained for correction, filtered from maps and rejected on spot save. New/edit/import paths validate coordinates; legacy-data correction UI still needs developer acceptance.
+- Spot/log cascade/inverse ownership is explicit and host-tested, including rated/rating-free legacy fixtures. iOS upgrade and pre-VisitLog schemas remain unverified.
 - isVisited and logs can disagree by the current manual-visited rule. Ongoing plan status now persists; the currently opened session and selected plan are intentionally temporary.
-- VisitLog has focused business tests; other features still lack business assertions. UI tests remain launch/screenshot/performance templates. No measured coverage, checked-in shared scheme/test plan or CI baseline.
-- Plan map framing is shared; spot-map presentation still has duplication. Import dependencies are hardcoded and requests can overlap; retry/cancellation behavior needs review.
+- Business assertions cover VisitLog, Ongoing, maps, deletion, spot saving, coordinates, import coordination and selected legacy migrations; broader API decoding/error cases and history search still need coverage. UI tests remain launch/screenshot/performance templates. No measured coverage, checked-in shared scheme/test plan or CI baseline.
+- Plan map framing is shared and expanded spot maps reuse the guarded preview. Import fetch is injectable and stale responses are ignored; live API/offline image behavior remains unverified.
 
 ## Session handoffs
 

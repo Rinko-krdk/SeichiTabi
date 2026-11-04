@@ -130,7 +130,7 @@ struct OngoingMigrationTests {
         #expect(spot.latitude == 35.7 && spot.longitude == 139.7)
         #expect(spot.imageURL == "https://example.com/spot.jpg")
         let log = try #require(context.fetch(FetchDescriptor<VisitLog>()).first)
-        #expect(log.id == ids[2] && log.date == visitDate && log.notes == "A memory" && log.rating == 5)
+        #expect(log.id == ids[2] && log.date == visitDate && log.notes == "A memory")
         #expect(log.spot === spot && spot.visitLogs.count == 1)
         #expect(spot.visitLogs.first?.id == log.id)
         try PlanStatusSaveService().save(.ongoing, for: pending, in: context)

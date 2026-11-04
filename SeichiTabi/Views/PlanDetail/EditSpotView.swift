@@ -6,19 +6,22 @@
 //
 
 import SwiftUI
+import SwiftData
 
 struct EditSpotView: View {
     
     let spot: PilgrimageSpot
     
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
+    @State private var saveError: String?
     
     @State private var name: String
     @State private var address: String
     @State private var isFavorite: Bool
     @State private var isVisited: Bool
-    @State private var latitude: Double
-    @State private var longitude: Double
+    @State private var latitude: String
+    @State private var longitude: String
     
     @State private var showMap = false
     
@@ -28,21 +31,35 @@ struct EditSpotView: View {
         _address = State(initialValue: spot.address)
         _isFavorite = State(initialValue: spot.isFavorite)
         _isVisited = State(initialValue: spot.isVisited)
-        _latitude = State(initialValue: spot.latitude)
-        _longitude = State(initialValue: spot.longitude)
+        _latitude = State(initialValue: SpotCoordinate.text(for: spot.latitude))
+        _longitude = State(initialValue: SpotCoordinate.text(for: spot.longitude))
     }
     
     private var canSave: Bool {
-        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && coordinate != nil
     }
     
+    private var coordinate: SpotCoordinate? {
+        SpotCoordinate.from(latitude: latitude, longitude: longitude)
+    }
+
+    private func save() {
+        guard let coordinate, canSave else { return }
+        let draft = SpotDraft(name: name, address: address, coordinate: coordinate,
+                              isFavorite: isFavorite, isVisited: isVisited)
+        do {
+            try SpotSaveService().update(spot, with: draft, in: modelContext)
+            dismiss()
+        } catch {
+            saveError = "Your spot couldn't be saved. Your entries are still here. Please try again.\n\(error.localizedDescription)"
+        }
+    }
+
     var body: some View {
         Form {
             Section("Spot") {
                 TextField("Name", text: $name)
                 TextField("Address", text: $address)
-                TextField("Latitude", value: $latitude, format: .number)
-                TextField("Longitude", value: $longitude, format: .number)
                 Button {
                     isFavorite.toggle()
                 } label: {
@@ -58,27 +75,22 @@ struct EditSpotView: View {
                 .buttonStyle(.plain)
                 Toggle("Visited", isOn: $isVisited)
             }
+            CoordinateFields(latitude: $latitude, longitude: $longitude)
             Section {
-                Button("Save") {
-                    spot.name = name
-                    spot.address = address
-                    spot.isFavorite = isFavorite
-                    spot.isVisited = isVisited
-                    spot.latitude = latitude
-                    spot.longitude = longitude
-                    dismiss()
-                }
-                .disabled(!canSave)
+                Button("Save", action: save)
+                    .disabled(!canSave)
             }
+            VisitLogsSection(spot: spot)
+
             Section("Map") {
                 ZStack {
-                    SpotMapView(name: name, latitude: latitude, longitude: longitude)
+                    SpotMapView(name: name, latitude: coordinate?.latitude ?? .nan, longitude: coordinate?.longitude ?? .nan)
                         .allowsHitTesting(false)
 
                     Color.clear
                         .contentShape(Rectangle())
                         .onTapGesture {
-                            showMap = true
+                            if coordinate != nil { showMap = true }
                         }
                 }
                 .frame(height: 240)
@@ -86,12 +98,13 @@ struct EditSpotView: View {
                 .buttonStyle(.plain)
                 .fullScreenCover(isPresented: $showMap) {
                     NavigationStack {
-                        SpotMapDetailView(name: name, latitude: latitude, longitude: longitude)
+                        SpotMapDetailView(name: name, latitude: coordinate?.latitude ?? .nan, longitude: coordinate?.longitude ?? .nan)
                     }
                 }
             }
         }
         .navigationTitle("Edit Spot")
+        .operationError("Couldn't Save Spot", message: $saveError)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -103,4 +116,20 @@ struct EditSpotView: View {
             }
         }
     }
+}
+
+#Preview("Visit logs") {
+    let sample = PreviewSampleData.makeVisitLogSample(hasLogs: true)
+    NavigationStack {
+        EditSpotView(spot: sample.spot)
+    }
+    .modelContainer(sample.container)
+}
+
+#Preview("Visited without logs") {
+    let sample = PreviewSampleData.makeVisitLogSample(hasLogs: false)
+    NavigationStack {
+        EditSpotView(spot: sample.spot)
+    }
+    .modelContainer(sample.container)
 }
