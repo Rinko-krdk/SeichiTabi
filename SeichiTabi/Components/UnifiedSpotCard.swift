@@ -22,6 +22,12 @@ struct UnifiedSpotCard: View {
                         .foregroundStyle(.primary)
                         .lineLimit(2)
 
+                    if let title = spot.sourceAnimeTitle, !title.isEmpty {
+                        Text(title)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if !spot.address.isEmpty {
                         Text(spot.address)
                             .font(.subheadline)

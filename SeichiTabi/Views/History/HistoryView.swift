@@ -75,7 +75,7 @@ struct HistoryView: View {
                 PlanDetailView(plan: plan)
             }
             .operationError("Couldn't Delete Plan", message: $deleteError)
-            .searchable(text: $viewModel.searchText, prompt: "Search by anime or place")
+            .searchable(text: $viewModel.searchText, prompt: "Search plans or destinations")
             .background(Color(.systemGroupedBackground))
         }
     }

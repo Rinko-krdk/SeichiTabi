@@ -1,128 +1,79 @@
-//
-//  CreatePlanView.swift
-//  SeichiTabi
-//
-//  Created by Rinko  on 2026/7/12.
-//
-
 import SwiftUI
 import SwiftData
 
 struct CreatePlanView: View {
-    
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
-    @State private var animeTitle = ""
+    @State private var planName = ""
     @State private var destination = ""
     @State private var note = ""
     @State private var date = Date()
     @State private var importViewModel = ImportPlanViewModel()
-    @State private var importSaveError: String?
-    @State private var didSaveImport = false
-    private var trimmedAnimeTitle: String {
-        animeTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
+    @State private var saveError: String?
+    @State private var didSave = false
 
-    private var trimmedDestination: String {
-        destination.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
+    private var trimmedName: String { planName.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var trimmedDestination: String { destination.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var canSave: Bool { !trimmedName.isEmpty && !trimmedDestination.isEmpty && !didSave }
 
-    private var canSave: Bool {
-        !trimmedAnimeTitle.isEmpty &&
-        !trimmedDestination.isEmpty
-    }
-    
-    
     var body: some View {
         NavigationStack {
             Form {
-                Section("Anime") {
-                    TextField("Anime Title", text: $animeTitle)
-                }
-                Section("Destination") {
-                    TextField("Destination", text: $destination)
-                }
-                Section("Note") {
-                    TextField("Note", text: $note)
-                }
-                Section("Date") {
-                    DatePicker("Trip Date", selection: $date, displayedComponents: .date)
-                }
-                Section("Import from Anitabi") {
-                    TextField("Bangumi ID", text: $importViewModel.subjectIDText)
-                    
-                    Button("Import") {
-                        Task {
-                            await importViewModel.importBangumi()
-                        }
-                    }
-                    
-                    .disabled(importViewModel.isLoading)
+                Section("Plan") { TextField("Plan Name", text: $planName) }
+                Section("Destination") { TextField("Destination", text: $destination) }
+                Section("Note") { TextField("Note", text: $note) }
+                Section("Date") { DatePicker("Trip Date", selection: $date, displayedComponents: .date) }
 
-                    if importViewModel.isLoading {
-                        ProgressView()
-                    }
-                    
-                    if let errorMessage = importViewModel.errorMessage {
-                        Text(errorMessage)
-                            .foregroundStyle(.red)
-                    }
-                    
-                    if let plan = importViewModel.importedPlan {
-                        Text(plan.animeTitle)
-                        Text("\(plan.spots.count) Spots")
-                        if importViewModel.skippedSpotCount > 0 {
-                            Text("Skipped \(importViewModel.skippedSpotCount) spots with invalid or missing coordinates.")
-                                .foregroundStyle(.secondary)
+                AnitabiImportPicker(viewModel: importViewModel)
+                if importViewModel.importedPlan != nil {
+                    Section {
+                        Button("Create Plan with Selected Spots") { saveImport() }
+                            .disabled(!canSave || importViewModel.isLoading || importViewModel.selectedSpots().isEmpty)
+                        if trimmedName.isEmpty || trimmedDestination.isEmpty {
+                            Text("Enter a plan name and destination to continue.").foregroundStyle(.secondary)
                         }
-                    }
-                    
-                    if let plan = importViewModel.importedPlan {
-                        Button("Save Imported Plan") {
-                            do {
-                                try ImportedPlanSaveService().save(plan, in: modelContext)
-                                didSaveImport = true
-                                dismiss()
-                            } catch {
-                                importSaveError = "The imported plan couldn't be saved. Please try again.\n\(error.localizedDescription)"
-                            }
-                        }
-                        .disabled(importViewModel.isLoading || didSaveImport)
                     }
                 }
                 Section {
-                    Button {
-                        let plan = PilgrimagePlan(
-                            animeTitle: trimmedAnimeTitle,
-                            destination: trimmedDestination,
-                            date: date,
-                            note: note,
-                            isCompleted: false
-                        )
+                    Button("Create Empty Plan") {
+                        let plan = makeDraft()
                         modelContext.insert(plan)
+                        didSave = true
                         dismiss()
-                    } label: {
-                        Text("Save")
-                            .frame(maxWidth: .infinity, alignment: .center)
                     }
-                    .disabled(!canSave)
+                    .disabled(!canSave || importViewModel.isLoading)
+                } footer: {
+                    Text("Create an empty plan to add spots manually or import works later. A plan can include multiple works.")
                 }
             }
             .navigationTitle("New Pilgrimage")
-            .operationError("Couldn't Save Imported Plan", message: $importSaveError)
+            .operationError("Couldn't Save Imported Plan", message: $saveError)
             .onDisappear { importViewModel.cancelImport() }
-            .onChange(of: importViewModel.importedPlan?.id) { didSaveImport = false }
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.headline)
-                    }
-                    .accessibilityLabel("Close")
-                }
+            .onChange(of: importViewModel.importedPlan?.id) {
+                guard let imported = importViewModel.importedPlan else { return }
+                if trimmedName.isEmpty { planName = imported.animeTitle }
+                if trimmedDestination.isEmpty { destination = imported.destination }
             }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            }
+        }
+    }
+
+    private func makeDraft() -> PilgrimagePlan {
+        PilgrimagePlan(animeTitle: trimmedName, destination: trimmedDestination, date: date, note: note)
+    }
+
+    private func saveImport() {
+        guard canSave, !importViewModel.isLoading, let imported = importViewModel.importedPlan else { return }
+        let draft = makeDraft()
+        draft.coverImageURL = imported.coverImageURL
+        do {
+            try ImportedPlanSaveService().save(draft, selecting: importViewModel.selectedSpots(), in: modelContext)
+            didSave = true
+            dismiss()
+        } catch {
+            saveError = "Your entries and selection are still here. Please try again.\n\(error.localizedDescription)"
         }
     }
 }

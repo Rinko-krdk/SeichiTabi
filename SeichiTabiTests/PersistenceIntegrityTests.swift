@@ -187,6 +187,9 @@ struct PersistenceIntegrityTests {
         let context = ModelContext(store)
         context.autosaveEnabled = false
         let imported = plan("Import", logs: 0)
+        imported.spots.first?.anitabiBangumiID = 1
+        imported.spots.first?.anitabiPointID = "import-point"
+        imported.spots.first?.sourceAnimeTitle = "Source work"
         let other = plan("Other", logs: 0)
         context.insert(other)
         try context.save()

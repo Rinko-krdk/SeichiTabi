@@ -18,7 +18,19 @@ This is maintained project state, not a session journal. Status is based on sour
 - Anitabi import service, decoding and model mapping. Live API behavior, malformed payloads, error handling and offline behavior need checks.
 - SwiftData disk storage has focused macOS save/reopen, relationship deletion and migration tests. iOS runtime, UI and broader historical upgrades remain pending.
 
-## Active Development — Local data reliability
+## Active Development — Anitabi selective import and cross-work plans
+
+Objective: select Anitabi spots to create a plan or append to an existing plan, skip known sources and permit multiple works per trip. Implementation complete; final automated results and developer acceptance are tracked below.
+
+- Shared ID-based picker supports per-spot selection, select-all-new/clear, invalid/repeated counts and disabled already-present rows. New-plan import uses the user's name/destination/date/notes, filling only empty name/destination fields from the work; manual empty-plan creation remains available.
+- Plan detail exposes append import. Optional Anitabi work ID, point ID and work-title snapshots identify sources; save rechecks source keys within the target and batch, returns actual add/skip counts, and preserves metadata/status, user-edited spots and logs. Completed plans remain completed. Same-source spots are independent across plans; different works may be imported into one plan.
+- Fresh copies and targeted failure cleanup preserve form/selection and unrelated edits, including immediate retries. Missing/deleted targets fail without creating a replacement. Legacy/manual source-less spots are not guessed or backfilled. Work-title provenance is visible; the legacy stored animeTitle now serves as the plan name. No relationship/delete-rule changes.
+
+Verification: generic iOS Simulator-target app build passed on Xcode 27.0. `python3 scripts/test_host.py` passed 46 test functions across ten suites on macOS, including parameterized cases for completed/ongoing targets and immediate/later retries. Tests cover partial selection, source mapping and batch/target deduplication, per-plan independence, renamed/legacy spots, target deletion (including another context), provenance reopening and additive-source migration followed by import/logging/deletion. The fixture snapshots the preceding committed schema; historical migration fixtures remain intact. No remaining automated failures. No Simulator UI or iOS upgrade checks were run by the agent; these remain developer acceptance work.
+
+Developer acceptance: create from a subset using edited metadata; append another work from pending/ongoing/History plans; verify all-existing/zero-selection states, duplicate hints, cancel, repeated import, rename-then-reimport, save/retry and restart. Check source titles, nil-source legacy warning, large text, dark appearance and iPad. Next: collect these results and separately revisit plan metadata editing and network/API error coverage. Search, links, shared anime entities and external synchronization remain deferred.
+
+## Previous milestone — Local data reliability
 
 Objective: make plan/spot/log ownership explicit and prevent invalid coordinates from entering manual/import saves. Implementation is complete; developer acceptance remains pending.
 
@@ -88,7 +100,7 @@ Acceptance: meaningful automated tests pass, invalid coordinates cannot be saved
 
 ### M3 — Remaining 1.0 product scope
 
-Preserve these earlier product goals as planned, not implemented: plan metadata editing, independent anime/site organization, user location and nearby detection, camera reference with adjustable overlay, and visit photos. Confirm the smallest useful scope before each milestone; do not redesign current models merely to match the old speculative schema. Validate permission denial, device behavior and data storage as each capability is added.
+Cross-work plans with source provenance are implemented. Preserve these remaining product goals as planned, not implemented: plan metadata editing, independent anime/site organization, user location and nearby detection, camera reference with adjustable overlay, and visit photos. Confirm the smallest useful scope before each milestone; do not redesign current models merely to match the old speculative schema. Validate permission denial, device behavior and data storage as each capability is added.
 
 1.0 acceptance: a user can plan, locate a destination, record and revisit a visit reliably; the agreed camera/reference and anime organization scope is usable; local data survives relaunch and supported upgrades; clean-checkout build and primary user flows are verified.
 

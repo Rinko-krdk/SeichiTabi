@@ -9,6 +9,8 @@ final class ImportPlanViewModel {
     }
     private(set) var importedPlan: PilgrimagePlan?
     private(set) var skippedSpotCount = 0
+    private(set) var duplicateSpotCount = 0
+    private(set) var selectedSources = Set<AnitabiSourceKey>()
     private(set) var isLoading = false
     private(set) var errorMessage: String?
 
@@ -25,10 +27,32 @@ final class ImportPlanViewModel {
         isLoading = false
         importedPlan = nil
         skippedSpotCount = 0
+        duplicateSpotCount = 0
+        selectedSources = []
         errorMessage = nil
     }
 
-    func importBangumi() async {
+    func selectedSpots(excluding existing: Set<AnitabiSourceKey> = []) -> [PilgrimageSpot] {
+        (importedPlan?.spots ?? []).filter {
+            guard let key = $0.anitabiSourceKey else { return false }
+            return selectedSources.contains(key) && !existing.contains(key)
+        }
+    }
+
+    func selectAll(excluding existing: Set<AnitabiSourceKey> = []) {
+        selectedSources = Set((importedPlan?.spots ?? []).compactMap(\.anitabiSourceKey)).subtracting(existing)
+    }
+
+    func clearSelection() { selectedSources = [] }
+
+    func toggle(_ key: AnitabiSourceKey, excluding existing: Set<AnitabiSourceKey> = []) {
+        guard !existing.contains(key),
+              importedPlan?.spots.contains(where: { $0.anitabiSourceKey == key }) == true else { return }
+        if selectedSources.contains(key) { selectedSources.remove(key) }
+        else { selectedSources.insert(key) }
+    }
+
+    func importBangumi(excluding existing: Set<AnitabiSourceKey> = []) async {
         guard !isLoading else { return }
         cancelImport()
         guard let subjectID = Int(subjectIDText), subjectID > 0 else {
@@ -45,6 +69,8 @@ final class ImportPlanViewModel {
             let result = try repository.makePlan(from: response)
             importedPlan = result.plan
             skippedSpotCount = result.skippedSpotCount
+            duplicateSpotCount = result.duplicateSpotCount
+            selectAll(excluding: existing)
         } catch {
             guard requestID == currentRequest else { return }
             if error is CancellationError { return }

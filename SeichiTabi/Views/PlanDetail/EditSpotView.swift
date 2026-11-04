@@ -75,6 +75,9 @@ struct EditSpotView: View {
                 .buttonStyle(.plain)
                 Toggle("Visited", isOn: $isVisited)
             }
+            if let title = spot.sourceAnimeTitle, !title.isEmpty {
+                Section("Source Work") { Text(title) }
+            }
             CoordinateFields(latitude: $latitude, longitude: $longitude)
             Section {
                 Button("Save", action: save)

@@ -17,10 +17,19 @@ final class PilgrimageSpot {
     var isFavorite: Bool
     var isVisited: Bool
     var imageURL: String?
+    var anitabiBangumiID: Int?
+    var anitabiPointID: String?
+    var sourceAnimeTitle: String?
+
+    var anitabiSourceKey: AnitabiSourceKey? {
+        guard let anitabiBangumiID, let anitabiPointID else { return nil }
+        return AnitabiSourceKey(bangumiID: anitabiBangumiID, pointID: anitabiPointID)
+    }
+
     @Relationship(deleteRule: .cascade, inverse: \VisitLog.spot)
     var visitLogs: [VisitLog]
     
-    init(name: String, address: String, latitude: Double, longitude: Double, isFavorite: Bool = false, isVisited: Bool = false, imageURL: String? = nil) {
+    init(name: String, address: String, latitude: Double, longitude: Double, isFavorite: Bool = false, isVisited: Bool = false, imageURL: String? = nil, anitabiBangumiID: Int? = nil, anitabiPointID: String? = nil, sourceAnimeTitle: String? = nil) {
         self.name = name
         self.address = address
         self.latitude = latitude
@@ -28,6 +37,9 @@ final class PilgrimageSpot {
         self.isFavorite = isFavorite
         self.isVisited = isVisited
         self.imageURL = imageURL
+        self.anitabiBangumiID = anitabiBangumiID
+        self.anitabiPointID = anitabiPointID
+        self.sourceAnimeTitle = sourceAnimeTitle
         self.visitLogs = []
     }
 }

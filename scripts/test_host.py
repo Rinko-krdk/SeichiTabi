@@ -15,7 +15,7 @@ def main():
     repository = Path(__file__).resolve().parents[1]
     sources = [
         "Models/PilgrimagePlan.swift", "Models/PilgrimageSpot.swift",
-        "Models/VisitLog.swift", "Models/PlanStatus.swift",
+        "Models/VisitLog.swift", "Models/PlanStatus.swift", "Models/AnitabiSourceKey.swift",
         "ViewModels/OngoingViewModel.swift", "Services/PlanStatusSaveService.swift",
         "Services/VisitLogSaveService.swift", "Utilities/PlanMapLayout.swift",
         "Services/PilgrimageDeleteService.swift", "Services/SpotSaveService.swift",
@@ -27,6 +27,7 @@ def main():
         "OngoingTests.swift", "OngoingMigrationTests.swift",
         "PlanMapLayoutTests.swift", "VisitLogTests.swift", "VisitLogMigrationTests.swift",
         "PersistenceIntegrityTests.swift", "CoordinateImportTests.swift", "DeletionMigrationTests.swift",
+        "AnitabiImportTests.swift", "ImportSourceMigrationTests.swift",
     ]
     with tempfile.TemporaryDirectory(prefix="SeichiTabiHostChecks-") as directory:
         workspace = Path(directory)
