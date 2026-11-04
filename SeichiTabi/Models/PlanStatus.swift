@@ -6,7 +6,8 @@
 //
 import Foundation
 
-enum PlanStatus: Equatable, Sendable {
+nonisolated enum PlanStatus: Equatable, Sendable {
     case pending   // future trip
+    case ongoing   // started, including stopped sessions
     case completed // completed trip
 }

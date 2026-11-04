@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Run platform-independent business checks on macOS, without Simulator.
+
+Copies unchanged project sources into a disposable Swift package. This checks
+SwiftData on macOS; iOS runtime behavior and UI still require developer testing.
+"""
+
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+
+def main():
+    repository = Path(__file__).resolve().parents[1]
+    sources = [
+        "Models/PilgrimagePlan.swift", "Models/PilgrimageSpot.swift",
+        "Models/VisitLog.swift", "Models/PlanStatus.swift",
+        "ViewModels/OngoingViewModel.swift", "Services/PlanStatusSaveService.swift",
+        "Services/VisitLogSaveService.swift", "Utilities/PlanMapLayout.swift",
+    ]
+    tests = [
+        "OngoingTests.swift", "OngoingMigrationTests.swift",
+        "PlanMapLayoutTests.swift", "VisitLogTests.swift",
+    ]
+    with tempfile.TemporaryDirectory(prefix="SeichiTabiHostChecks-") as directory:
+        workspace = Path(directory)
+        (workspace / "Sources").mkdir()
+        (workspace / "Tests").mkdir()
+        for source in sources:
+            shutil.copyfile(repository / "SeichiTabi" / source, workspace / "Sources" / Path(source).name)
+        for test in tests:
+            shutil.copyfile(repository / "SeichiTabiTests" / test, workspace / "Tests" / test)
+        (workspace / "Package.swift").write_text('''// swift-tools-version: 6.0
+import PackageDescription
+let package = Package(
+    name: "SeichiTabiHostChecks",
+    platforms: [.macOS(.v15)],
+    targets: [
+        .target(name: "SeichiTabi", path: "Sources", swiftSettings: [
+            .unsafeFlags(["-default-isolation", "MainActor"])
+        ]),
+        .testTarget(name: "SeichiTabiTests", dependencies: ["SeichiTabi"], path: "Tests")
+    ],
+    swiftLanguageModes: [.v5]
+)
+''')
+        return subprocess.run([
+            "swift", "test", "--package-path", str(workspace),
+            "--scratch-path", str(workspace / "Build"),
+        ], check=False).returncode
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

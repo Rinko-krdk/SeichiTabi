@@ -17,6 +17,7 @@ final class PilgrimageSpot {
     var isFavorite: Bool
     var isVisited: Bool
     var imageURL: String?
+    var visitLogs: [VisitLog]
     
     init(name: String, address: String, latitude: Double, longitude: Double, isFavorite: Bool = false, isVisited: Bool = false, imageURL: String? = nil) {
         self.name = name
@@ -26,5 +27,6 @@ final class PilgrimageSpot {
         self.isFavorite = isFavorite
         self.isVisited = isVisited
         self.imageURL = imageURL
+        self.visitLogs = []
     }
 }

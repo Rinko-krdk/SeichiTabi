@@ -5,14 +5,14 @@
 //  Created by Rinko  on 2026/7/9.
 //
 import SwiftUI
+import SwiftData
 
 struct ActivePilgrimageDashboard: View {
     @Environment(OngoingViewModel.self) private var viewModel
+    @Environment(\.modelContext) private var modelContext
     let plan: PilgrimagePlan
-
-    private var visitedCount: Int {
-        plan.spots.filter { $0.isVisited }.count
-    }
+    @State private var showMap = false
+    @State private var confirmCompletion = false
 
     private var totalCount: Int {
         plan.spots.count
@@ -20,11 +20,6 @@ struct ActivePilgrimageDashboard: View {
 
     private var nextUnvisitedSpot: PilgrimageSpot? {
         plan.spots.first { !$0.isVisited }
-    }
-
-    private var progressValue: Double {
-        guard totalCount > 0 else { return 0 }
-        return Double(visitedCount) / Double(totalCount)
     }
 
     var body: some View {
@@ -39,31 +34,71 @@ struct ActivePilgrimageDashboard: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
 
-                StatBox(
-                    title: "Spots Progress",
-                    count: "\(visitedCount)/\(totalCount)",
-                    icon: "checkmark.location",
-                    color: .green
-                )
+                mapSection
 
-                ProgressView(value: progressValue)
+                PlanProgressView(spots: plan.spots)
 
                 nextSpotView
 
                 spotCheckInList
 
                 Button {
-                    viewModel.completePilgrimage(plan)
+                    viewModel.stopPilgrimage()
                 } label: {
-                    Label("End Pilgrimage", systemImage: "flag.checkered")
-                        .frame(maxWidth: .infinity)
+                    Label("Stop Pilgrimage", systemImage: "pause.fill")
+                        .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.red)
+                .buttonStyle(.bordered)
+                Text("You can resume from Ready. Your progress stays with this plan.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
+            .frame(maxWidth: 760)
+            .frame(maxWidth: .infinity)
             .padding()
         }
-        .background(Color(.secondarySystemBackground))
+        .background(Color(.systemGroupedBackground))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button("Complete Pilgrimage", systemImage: "flag.checkered") {
+                        confirmCompletion = true
+                    }
+                } label: {
+                    Label("Pilgrimage Actions", systemImage: "ellipsis.circle")
+                }
+            }
+        }
+        .confirmationDialog("Complete this pilgrimage?", isPresented: $confirmCompletion, titleVisibility: .visible) {
+            Button("Complete Pilgrimage") {
+                viewModel.completePilgrimage(plan, in: modelContext)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This plan will move to History, even if some spots haven't been visited.")
+        }
+        .fullScreenCover(isPresented: $showMap) {
+            NavigationStack {
+                PlanMapDetailView(spots: plan.spots, showsVisitStatus: true)
+            }
+        }
+    }
+
+    private var mapSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Your Spots").font(.headline)
+                Spacer()
+                Button { showMap = true } label: {
+                    Label("Expand Map", systemImage: "arrow.up.left.and.arrow.down.right")
+                        .font(.subheadline)
+                        .frame(minHeight: 44)
+                }
+            }
+            PlanMapView(spots: plan.spots, showsVisitStatus: true)
+                .frame(height: 260)
+                .clipShape(RoundedRectangle(cornerRadius: 18))
+        }
     }
 
     @ViewBuilder
@@ -115,7 +150,9 @@ struct ActivePilgrimageDashboard: View {
                         viewModel.checkIn(spot)
                     } label: {
                         Image(systemName: spot.isVisited ? "checkmark.circle.fill" : "circle")
+                            .frame(minWidth: 44, minHeight: 44)
                     }
+                    .accessibilityLabel(spot.isVisited ? "Visited: \(spot.name)" : "Check in: \(spot.name)")
                     .disabled(spot.isVisited)
                 }
                 .padding()

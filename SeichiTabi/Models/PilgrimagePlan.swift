@@ -21,12 +21,16 @@ class PilgrimagePlan {
     var date: Date // Using real Date object instead of String for powerful scheduling
     var note: String?
     var isCompleted: Bool // The powerhouse for SwiftData queries
+    var hasStarted: Bool = false
     var coverImageURL: String?
     
     // 3. Elegant Mapping: Convert the backend Bool to your frontend PlanStatus tag
     var status: PlanStatus {
-        get { isCompleted ? .completed : .pending }
-        set { isCompleted = (newValue == .completed) }
+        get { isCompleted ? .completed : (hasStarted ? .ongoing : .pending) }
+        set {
+            isCompleted = newValue == .completed
+            hasStarted = newValue != .pending
+        }
     }
     
     // Designated initializer for SwiftData

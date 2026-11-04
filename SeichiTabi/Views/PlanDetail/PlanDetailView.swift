@@ -14,6 +14,8 @@ struct PlanDetailView: View {
     @State private var viewModel = PlanDetailViewModel()
     @State private var selectedSpot: PilgrimageSpot?
     @State private var showMap = false
+    @State private var confirmCompletion = false
+    @State private var statusError: String?
     
     @Environment(\.modelContext) private var modelContext
 
@@ -36,12 +38,19 @@ struct PlanDetailView: View {
             Section("Plan") {
                 Text(plan.animeTitle)
                 Text(plan.destination)
+                Text(plan.hasStarted && !plan.isCompleted ? "进行中" : (plan.isCompleted ? "已留念" : "待出行"))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
                 if let note = plan.note, !note.isEmpty {
                     Text(note)
                         .foregroundStyle(.secondary)
                 }
                 Button {
-                    plan.isCompleted.toggle()
+                    if plan.isCompleted {
+                        saveStatus(.pending)
+                    } else {
+                        confirmCompletion = true
+                    }
                 } label: {
                     Label(
                         plan.isCompleted ? "Move Back to Active Plans" : "Mark as Completed",
@@ -94,6 +103,20 @@ struct PlanDetailView: View {
             }
         }
         .navigationTitle("Plan Detail")
+        .confirmationDialog("Complete this pilgrimage?", isPresented: $confirmCompletion, titleVisibility: .visible) {
+            Button("Complete Pilgrimage") { saveStatus(.completed) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This plan will move to History. Your spots and visit logs will be kept.")
+        }
+        .alert("Couldn't Save Plan", isPresented: Binding(
+            get: { statusError != nil },
+            set: { if !$0 { statusError = nil } }
+        )) {
+            Button("OK", role: .cancel) { statusError = nil }
+        } message: {
+            Text(statusError ?? "Please try again.")
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -108,6 +131,14 @@ struct PlanDetailView: View {
         }
         .navigationDestination(item: $selectedSpot) { spot in
             EditSpotView(spot: spot)
+        }
+    }
+
+    private func saveStatus(_ status: PlanStatus) {
+        do {
+            try PlanStatusSaveService().save(status, for: plan, in: modelContext)
+        } catch {
+            statusError = "Your plan couldn't be saved. Please try again.\n\(error.localizedDescription)"
         }
     }
 }

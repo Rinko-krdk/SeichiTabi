@@ -1,34 +1,72 @@
-//
-//  PreStartDashboard.swift
-//  SeichiTabi
-//
-//  Created by Rinko  on 2026/7/9.
-//
 import SwiftUI
+import SwiftData
 
-// Subview 1: Pre-start preparation dashboard.
 struct PreStartDashboard: View {
     @Environment(OngoingViewModel.self) private var viewModel
+    @Environment(\.modelContext) private var modelContext
     let plans: [PilgrimagePlan]
     @Binding var selectedPlan: PilgrimagePlan?
     @State private var showPlanPicker = false
-    
+
     var body: some View {
-        VStack(spacing: 20) {
-            if let selectedPlan {
-                UnifiedPlanCard(plan: selectedPlan)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                if let selectedPlan {
+                    HStack {
+                        Text("Your Pilgrimage")
+                            .font(.title2.bold())
+                        Spacer()
+                        Button("Switch Plan") { showPlanPicker = true }
+                            .buttonStyle(.bordered)
+                            .controlSize(.large)
+                    }
 
-                Button("Switch Plan") {
-                    showPlanPicker = true
-                }
+                    UnifiedPlanCard(plan: selectedPlan, showsNavigationHint: false)
 
-                Button("Start Pilgrimage") {
-                    viewModel.startPilgrimage(with: selectedPlan)
+                    PlanProgressView(spots: selectedPlan.spots)
+
+                    VStack(alignment: .leading, spacing: 16) {
+                        Label(
+                            selectedPlan.spots.isEmpty ? "Add spots before you begin" :
+                                (selectedPlan.hasStarted ? "Pick up where you left off" : "Ready when you are"),
+                            systemImage: selectedPlan.spots.isEmpty ? "mappin.slash" : "figure.walk"
+                        )
+                        .font(.headline)
+                        Text(selectedPlan.spots.isEmpty
+                             ? "Open this plan in Home and add your pilgrimage spots."
+                             : "Your visited spots and visit logs stay with this plan when you stop.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+
+                        Button {
+                            viewModel.startPilgrimage(with: selectedPlan, in: modelContext)
+                        } label: {
+                            Label(
+                                selectedPlan.hasStarted ? "Resume Pilgrimage" : "Start Pilgrimage",
+                                systemImage: "play.fill"
+                            )
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(selectedPlan.spots.isEmpty)
+                    }
+                    .padding(20)
+                    .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 24))
+                } else {
+                    ContentUnavailableView(
+                        "Your Next Pilgrimage",
+                        systemImage: "map",
+                        description: Text("Go to Home to create a plan and add the spots you want to visit.")
+                    )
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 48)
                 }
-            } else {
-                ContentUnavailableView("No plan selected", systemImage: "xmark.circle.fill", description: Text("Create new plans to get started"))
             }
+            .frame(maxWidth: 760)
+            .frame(maxWidth: .infinity)
+            .padding()
         }
+        .background(Color(.systemGroupedBackground))
         .sheet(isPresented: $showPlanPicker) {
             SelectPlanView(plans: plans, selectedPlan: $selectedPlan)
         }

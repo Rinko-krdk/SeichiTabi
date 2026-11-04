@@ -24,6 +24,13 @@ Keep minor fixes lightweight. For significant features, persistence changes or r
 
 Use the commands in README. Run relevant available checks and inspect the final diff. Add meaningful business tests for risky behavior; template tests do not verify business logic. For persistence changes include save/reload, relationships and deletion checks; for maps include empty and invalid-coordinate cases. Report passed, failed, blocked and unexecuted checks separately. Manual/device checks remain necessary where automation cannot establish behavior.
 
+### SeichiTabi feature-development verification
+
+- This project-specific rule applies to `$feature-development` and other development workflows: the developer owns all manual Simulator/device testing.
+- Do not launch or control Simulator, request Simulator access/permissions, or run Simulator-dependent tests unless the user explicitly requests that testing. A generic simulator-target build is allowed; it compiles the app without running it in Simulator.
+- Run available builds, static checks and automated tests that do not require Simulator access. Continue adding meaningful tests when warranted; if they require Simulator, leave execution to the developer and report them as not run with the relevant command.
+- Provide a concise manual checklist for affected interactions. Pending developer testing must remain explicit, but does not block completing implementation or trigger repeated access/approval requests. Do not claim these checks passed without results from the developer.
+
 Preserve pre-existing changes, including staged content. Do not commit, push, change remotes or perform destructive operations without explicit authorization.
 
 ## Documentation and session workflow

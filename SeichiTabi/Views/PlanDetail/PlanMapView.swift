@@ -11,80 +11,71 @@ import MapKit
 struct PlanMapView: View {
     
     let spots: [PilgrimageSpot]
+    var showsVisitStatus = false
+    var interactionModes: MapInteractionModes = .all
+    var isCompact = false
     
     @State private var position: MapCameraPosition = .automatic
+    @State private var framedCoordinates: [PlanMapLayout.Coordinate]?
     
-    private var defaultRegion: MKCoordinateRegion {
-        MKCoordinateRegion(
-            center: CLLocationCoordinate2D(
-                latitude: 35.681236,
-                longitude: 139.767125
-            ),
-            span: MKCoordinateSpan(
-                latitudeDelta: 0.08,
-                longitudeDelta: 0.08
-            )
-        )
+    private var validSpots: [PilgrimageSpot] {
+        spots.filter { coordinate(for: $0).isValid }
     }
     
     var body: some View {
-        Map(position: $position) {
-            ForEach(spots) { spot in
-                Marker(
-                    spot.name,
-                    coordinate: CLLocationCoordinate2D(
-                        latitude: spot.latitude,
-                        longitude: spot.longitude
+        Group {
+            if validSpots.isEmpty {
+                if isCompact {
+                    Label("No valid map locations", systemImage: "map")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Color(.secondarySystemBackground))
+                } else {
+                    ContentUnavailableView(
+                        "No Map Locations", systemImage: "map",
+                        description: Text("Add valid coordinates to see your spots on the map.")
                     )
-                )
+                    .background(Color(.secondarySystemBackground))
+                }
+            } else {
+                Map(position: $position, interactionModes: interactionModes) {
+                    ForEach(validSpots) { spot in
+                        Marker(
+                            showsVisitStatus ? "\(spot.name) · \(spot.isVisited ? "Visited" : "Not visited")" : spot.name,
+                            systemImage: showsVisitStatus ? PlanMapLayout.markerSymbol(isVisited: spot.isVisited) : "mappin",
+                            coordinate: coordinate(for: spot).location
+                        )
+                        .tint(showsVisitStatus && spot.isVisited ? .green : .blue)
+                    }
+                }
+                .mapControls {
+                    MapCompass()
+                }
             }
         }
-        .onAppear() {
-            updateCamera()
-        }
-        .onChange(of: spotsSignature) {
-            updateCamera()
+        .onAppear { updateCamera() }
+        .onChange(of: cameraCoordinates) { updateCamera() }
+    }
+
+    private func coordinate(for spot: PilgrimageSpot) -> PlanMapLayout.Coordinate {
+        PlanMapLayout.Coordinate(latitude: spot.latitude, longitude: spot.longitude)
+    }
+
+    // Names and visit flags don't change framing after the user pans or zooms.
+    private var cameraCoordinates: [PlanMapLayout.Coordinate] {
+        validSpots.map { coordinate(for: $0) }.sorted {
+            if $0.latitude != $1.latitude { return $0.latitude < $1.latitude }
+            return $0.longitude < $1.longitude
         }
     }
-    
-    private var spotsSignature: String {
-            spots
-                .map { "\($0.name)-\($0.latitude)-\($0.longitude)" }
-                .joined(separator: "|")
+
+    private func updateCamera() {
+        let coordinates = cameraCoordinates
+        guard framedCoordinates != coordinates else { return }
+        framedCoordinates = coordinates
+        if let region = PlanMapLayout.region(for: coordinates) {
+            position = .region(region)
         }
-
-        private func updateCamera() {
-            guard !spots.isEmpty else {
-                position = .region(defaultRegion)
-                return
-            }
-
-            position = .region(makeRegion(for: spots))
-        }
-
-        private func makeRegion(for spots: [PilgrimageSpot]) -> MKCoordinateRegion {
-            let latitudes = spots.map(\.latitude)
-            let longitudes = spots.map(\.longitude)
-
-            let minLatitude = latitudes.min() ?? 35.681236
-            let maxLatitude = latitudes.max() ?? 35.681236
-            let minLongitude = longitudes.min() ?? 139.767125
-            let maxLongitude = longitudes.max() ?? 139.767125
-
-            let center = CLLocationCoordinate2D(
-                latitude: (minLatitude + maxLatitude) / 2,
-                longitude: (minLongitude + maxLongitude) / 2
-            )
-
-            let latitudeDelta = max((maxLatitude - minLatitude) * 1.4, 0.08)
-            let longitudeDelta = max((maxLongitude - minLongitude) * 1.4, 0.08)
-
-            return MKCoordinateRegion(
-                center: center,
-                span: MKCoordinateSpan(
-                    latitudeDelta: latitudeDelta,
-                    longitudeDelta: longitudeDelta
-                )
-            )
-        }
+    }
 }

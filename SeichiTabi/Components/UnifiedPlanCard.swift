@@ -11,6 +11,7 @@ import MapKit
 struct UnifiedPlanCard: View {
     // Directly inject the SwiftData Model
     let plan: PilgrimagePlan
+    var showsNavigationHint = true
     
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -29,6 +30,8 @@ struct UnifiedPlanCard: View {
                 switch plan.status { // Read from the computed status property.
                 case .pending:
                     Text("待出行").font(.caption).bold().foregroundColor(.blue)
+                case .ongoing:
+                    Text("进行中").font(.caption).bold().foregroundColor(.orange)
                 case .completed:
                     Text("已留念").font(.caption).bold().foregroundColor(.green)
                 }
@@ -41,9 +44,11 @@ struct UnifiedPlanCard: View {
                 Label(plan.date.formatted(date: .abbreviated, time: .omitted), systemImage: "calendar")
                     .font(.caption).foregroundColor(.secondary)
                 Spacer()
-                Text(plan.status == .pending ? "查看清单 →" : "翻阅手账 →")
-                    .font(.caption).bold()
-                    .foregroundColor(plan.status == .pending ? .blue : .secondary)
+                if showsNavigationHint {
+                    Text(navigationHint)
+                        .font(.caption).bold()
+                        .foregroundStyle(plan.isCompleted ? Color.secondary : Color.blue)
+                }
             }
         }
         .padding(18)
@@ -54,48 +59,17 @@ struct UnifiedPlanCard: View {
     }
     
     private var mapView: some View {
-        Map(
-            initialPosition: .region(makeRegion(for: plan.spots)),
-            interactionModes: []
-        ) {
-            ForEach(plan.spots) { spot in
-                Marker(
-                    spot.name,
-                    coordinate: CLLocationCoordinate2D(
-                        latitude: spot.latitude,
-                        longitude: spot.longitude
-                    )
-                )
-            }
-        }
+        PlanMapView(spots: plan.spots, interactionModes: [], isCompact: true)
         .frame(height: 120)
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .allowsHitTesting(false)
     }
     
-    private func makeRegion(for spots: [PilgrimageSpot]) -> MKCoordinateRegion {
-        let latitudes = spots.map(\.latitude)
-        let longitudes = spots.map(\.longitude)
-
-        let minLatitude = latitudes.min() ?? 35.681236
-        let maxLatitude = latitudes.max() ?? 35.681236
-        let minLongitude = longitudes.min() ?? 139.767125
-        let maxLongitude = longitudes.max() ?? 139.767125
-
-        let center = CLLocationCoordinate2D(
-            latitude: (minLatitude + maxLatitude) / 2,
-            longitude: (minLongitude + maxLongitude) / 2
-        )
-
-        let latitudeDelta = max((maxLatitude - minLatitude) * 1.4, 0.08)
-        let longitudeDelta = max((maxLongitude - minLongitude) * 1.4, 0.08)
-
-        return MKCoordinateRegion(
-            center: center,
-            span: MKCoordinateSpan(
-                latitudeDelta: latitudeDelta,
-                longitudeDelta: longitudeDelta
-            )
-        )
+    private var navigationHint: String {
+        switch plan.status {
+        case .pending: "查看清单 →"
+        case .ongoing: "查看进度 →"
+        case .completed: "翻阅手账 →"
+        }
     }
 }

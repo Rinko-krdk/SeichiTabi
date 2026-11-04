@@ -4,7 +4,9 @@ An iOS app for planning anime pilgrimage trips and recording visits. Currently a
 
 ## Current capabilities
 
-Source includes plan creation/deletion and completion status, spot creation/editing/deletion, favorite/visited flags, plan and spot maps, ongoing dashboards, completed-plan history/search, and Anitabi import with remote images. These flows still need business-level verification. Committed check-in marks a spot as visited directly. The Visit Log model and editor are unfinished local work, excluded from this documentation commit; see ROADMAP for the remaining work. Camera, location detection and reusable templates are not implemented.
+Source includes plan creation/deletion and completion status, spot creation/editing/deletion, favorite/visited flags, plan and spot maps, ongoing dashboards, completed-plan history/search, and Anitabi import with remote images. These flows still need business-level verification. Visit Log supports entry, cancellation and explicit saving with error feedback and retry. Saved-log display is still unfinished; see ROADMAP for remaining work and verification limits. Camera, location detection and reusable templates are not implemented.
+
+Ongoing now has a scrollable Ready page, persistent pending/ongoing/completed plan states, Stop/Resume and confirmed completion. Multiple plans can remain ongoing; reopening the app returns to Ready. The active dashboard includes a map with visit-status markers and an expanded view. Invalid coordinates are excluded from plan maps; coordinate entry still needs validation. UI acceptance remains developer-run.
 
 See [ROADMAP](docs/ROADMAP.md) for status and acceptance criteria, [ARCHITECTURE](docs/ARCHITECTURE.md) for data flow, and [AGENTS](AGENTS.md) for project instructions.
 
@@ -23,13 +25,23 @@ xcodebuild -quiet -project SeichiTabi.xcodeproj -scheme SeichiTabi -sdk iphonesi
 xcrun simctl list devices available
 ```
 
-Choose an installed simulator name/runtime for tests; this example uses the audit environment:
+For agent-assisted development, the developer owns manual Simulator/device testing. Agents run available builds and checks without Simulator access, and leave Simulator-dependent tests unexecuted unless explicitly requested. The generic simulator-target build above compiles without running the app. See AGENTS for the project-specific feature-development rule.
+
+Run business checks on macOS without Simulator:
+
+```sh
+python3 scripts/test_host.py
+```
+
+The script uses Python 3 and Xcode's Swift toolchain. It copies unchanged models, state/save logic and map-layout helpers into a disposable Swift package with no external dependencies, runs the VisitLog/Ongoing/map/migration tests and removes the temporary package. macOS SwiftData results do not establish iOS runtime or UI behavior. The migration fixture represents the pre-hasStarted schema with VisitLog, not every historical store version.
+
+For developer-run tests, choose an installed simulator name/runtime; this example uses the audit environment:
 
 ```sh
 xcodebuild -quiet -project SeichiTabi.xcodeproj -scheme SeichiTabi -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5' -derivedDataPath /private/tmp/SeichiTabiDerivedData -only-testing:SeichiTabiTests CODE_SIGNING_ALLOWED=NO test
 ```
 
-Remove `-only-testing:SeichiTabiTests` to include UI tests. Existing tests are templates: the unit example has no assertions, and UI tests cover launch/screenshot/performance only. No business coverage percentage has been measured. The audit detected an actor-isolation warning in `PilgrimagePlan.status`; see ROADMAP.
+Remove `-only-testing:SeichiTabiTests` to include UI tests. Business tests cover VisitLog saving/retry, Ongoing transitions and selection, store reopening, adding hasStarted to a legacy-schema fixture and map coordinates. The original unit example remains empty, and UI tests cover launch/screenshot/performance only. No business coverage percentage has been measured. PlanStatus is explicitly nonisolated; the prior status/Equatable warning no longer appears in the current build.
 
 ## Structure
 
@@ -43,6 +55,7 @@ SeichiTabi/
 SeichiTabiTests/
 SeichiTabiUITests/
 SeichiTabi.xcodeproj/
+scripts/test_host.py
 ```
 
 ## Development sessions

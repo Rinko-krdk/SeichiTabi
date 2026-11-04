@@ -1,51 +1,48 @@
-//
-//  OngoingView.swift
-//  SeichiTabi
-//
-//  Created by Rinko  on 2026/6/11.
-//
-
 import SwiftUI
 import SwiftData
 
 struct OngoingView: View {
-    // Shared state that controls whether a pilgrimage is currently active.
     @State private var viewModel = OngoingViewModel()
     @Query(filter: #Predicate<PilgrimagePlan> { !$0.isCompleted }, sort: \PilgrimagePlan.date)
-    private var pendingPlans: [PilgrimagePlan]
+    private var availablePlans: [PilgrimagePlan]
     @State private var selectedPlan: PilgrimagePlan?
-    
+
     var body: some View {
+        @Bindable var viewModel = viewModel
+
         NavigationStack {
-            VStack(spacing: 0) {
-                if viewModel.isPilgrimageStarted, let selectedPlan {
-                    // State 1: Show the active map and spot radar dashboard.
+            Group {
+                if let selectedPlan, viewModel.activePlanID == selectedPlan.id {
                     ActivePilgrimageDashboard(plan: selectedPlan)
                 } else {
-                    // State 2: Show the pre-start dashboard before the trip begins.
-                    PreStartDashboard(plans: pendingPlans, selectedPlan: $selectedPlan)
+                    PreStartDashboard(plans: availablePlans, selectedPlan: $selectedPlan)
                 }
             }
             .navigationTitle(viewModel.isPilgrimageStarted ? "Pilgrimage Ongoing" : "Ready")
             .navigationBarTitleDisplayMode(.inline)
         }
-        .onAppear {
-            if selectedPlan == nil {
-                selectedPlan = pendingPlans.first
-            }
+        .sheet(item: $viewModel.checkInSpot) { spot in
+            VisitLogEditorView(spot: spot)
+                .id(spot.persistentModelID)
         }
-        .onChange(of: pendingPlans) { _, newPlans in
-            guard let selectedPlan else {
-                self.selectedPlan = newPlans.first
-                return
-            }
-            
-            let stillExists = newPlans.contains { $0.id == selectedPlan.id }
+        .alert("Couldn't Save Plan", isPresented: Binding(
+            get: { viewModel.errorMessage != nil },
+            set: { if !$0 { viewModel.errorMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) { viewModel.errorMessage = nil }
+        } message: {
+            Text(viewModel.errorMessage ?? "Please try again.")
+        }
+        .onAppear { reconcileSelection() }
+        .onChange(of: availablePlans.map(\.id)) { reconcileSelection() }
+        .environment(viewModel)
+    }
 
-            if !stillExists {
-                self.selectedPlan = newPlans.first
-            }
+    private func reconcileSelection() {
+        if let selectedPlan, availablePlans.contains(where: { $0.id == selectedPlan.id }) {
+            return
         }
-        .environment(viewModel) // Inject the view model into child views.
+        viewModel.stopPilgrimage()
+        selectedPlan = OngoingViewModel.preferredPlan(from: availablePlans)
     }
 }
