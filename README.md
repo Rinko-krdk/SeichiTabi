@@ -37,7 +37,7 @@ Run business checks on macOS without Simulator:
 python3 scripts/test_host.py
 ```
 
-The script uses Python 3 and Xcode's Swift toolchain. It copies unchanged models, state/save logic and map-layout helpers into a disposable Swift package with no external dependencies, runs the VisitLog/Ongoing/map/import/persistence/migration tests and removes the temporary package. macOS SwiftData results do not establish iOS runtime or UI behavior. Migration fixtures represent the pre-hasStarted schema with VisitLog, the subsequent rated schema, the rating-free schema before explicit log relationships and the schema before optional import-source fields; they do not represent every historical store version.
+The script uses Python 3 and Xcode's Swift toolchain. It copies unchanged models, state/save logic and map-layout helpers into a disposable Swift package with no external dependencies, runs the VisitLog/Ongoing/map/import/persistence/migration tests and removes the temporary package. macOS SwiftData results do not establish iOS runtime or UI behavior. Migration fixtures represent the pre-VisitLog plan/spot schema from Git commit `e6ed564`, the pre-hasStarted schema with VisitLog, the subsequent rated schema, the rating-free schema before explicit log relationships and the schema before optional import-source fields; they do not represent every historical store version.
 
 For developer-run tests, choose an installed simulator name/runtime; this example uses the audit environment:
 

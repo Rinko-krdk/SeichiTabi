@@ -18,7 +18,15 @@ This is maintained project state, not a session journal. Status is based on sour
 - Anitabi import code is retained but its UI entry points are temporarily disabled; live responses have omitted spot coordinates. Existing imported data remains available.
 - SwiftData disk storage has focused macOS save/reopen, relationship deletion and migration tests. iOS runtime, UI and broader historical upgrades remain pending.
 
-## Active Development — Plan metadata editing and reliable saves
+## Active Development — Pre-VisitLog store upgrade verification
+
+Implemented: extended VisitLogMigrationTests with the historical plan/spot model declarations from Git commit e6ed564, before VisitLog existed. Isolated disk fixtures include pending/completed/empty plans, remote images, visited-without-log data and invalid old coordinates. Direct inferred migration preserves their fields and relationships; tests then correct a coordinate, save notes/photo data, add a visit, edit plan metadata, reopen, delete a plan or spot and reopen again. Surviving plans and spots remain intact. No production schema, data reset or custom migration was introduced.
+
+Verification: `python3 scripts/test_host.py` passed 77 test functions across 18 suites, including both plan/spot deletion variants of the new migration regression. Generic iOS Simulator-target `build-for-testing` passed without launching Simulator. The initial fixture compilation failure caused by a duplicated @Model annotation was corrected; no remaining automated failures. This establishes the e6ed564 → current upgrade on macOS, not every historical schema or iOS upgrades.
+
+Developer checklist: run `VisitLogMigrationTests` using the README's iOS unit-test command (optionally narrow to `-only-testing:SeichiTabiTests/VisitLogMigrationTests`). Where an existing old installation is available, preserve its data and verify an in-place upgrade, plan/spot values, new visits, relaunch and deletion. iOS execution and real-install upgrade remain unverified and developer-owned.
+
+## Previous milestone — Plan metadata editing and reliable saves
 
 Implemented: Plan Detail shows the trip date and opens an Edit Plan sheet for pending, ongoing and completed plans. Create/edit forms share draft fields; name/destination are trimmed and required, past dates are accepted, and notes preserve whitespace and can be cleared. PlanSaveService explicitly saves before dismissing, retains form inputs on failure, removes only a failed creation or restores only the edited fields, and rejects unavailable targets. Status, cover, spots, photos, sources and logs are preserved; no schema changes.
 
@@ -115,7 +123,7 @@ Rating removal: removed the persisted VisitLog rating, initializer/save argument
 
 Acceptance: correct spot opens; a log can be saved and viewed after relaunch; failure does not report success; progress updates correctly; deleting a spot/plan has defined tested log behavior; existing stores remain safe. No photos required for this milestone.
 
-Next focused task: collect developer acceptance for the local workflow and verify pre-VisitLog store upgrades; entry/save, record-display, deletion and coordinate UI checks remain developer-owned. No feature implementation is authorized by this roadmap alone.
+Next focused task: collect developer acceptance for the local workflow and iOS upgrades. The e6ed564 pre-VisitLog upgrade now has host regression coverage in the active milestone; entry/save, record-display, deletion and coordinate UI checks remain developer-owned. No feature implementation is authorized by this roadmap alone.
 
 ## Planned
 
@@ -141,7 +149,7 @@ Deferred beyond core 1.0: cloud sync, achievements, automatic route optimization
 ## Known bugs and technical debt
 
 - Existing invalid user coordinates are retained for correction, filtered from maps and rejected on spot save. New/edit/import paths validate coordinates; legacy-data correction UI still needs developer acceptance.
-- Spot/log cascade/inverse ownership is explicit and host-tested, including rated/rating-free legacy fixtures. iOS upgrade and pre-VisitLog schemas remain unverified.
+- Spot/log cascade/inverse ownership is explicit and host-tested, including rated/rating-free legacy fixtures. The e6ed564 pre-VisitLog schema has host upgrade/reopen/deletion coverage; iOS upgrades and other historical schemas remain unverified.
 - isVisited and logs can disagree by the current manual-visited rule. Ongoing plan status now persists; the currently opened session and selected plan are intentionally temporary.
 - Business assertions cover VisitLog, Ongoing, maps, deletion, spot saving, coordinates, import coordination and selected legacy migrations; broader API decoding/error cases and history search still need coverage. UI tests remain launch/screenshot/performance templates. No measured coverage, checked-in shared scheme/test plan or CI baseline.
 - Plan map framing is shared and expanded spot maps reuse the guarded preview. Import fetch is injectable and stale responses are ignored; live API/offline image behavior remains unverified.
