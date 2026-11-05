@@ -26,9 +26,18 @@ struct VisitLogsSection: View {
 
 private struct VisitLogRow: View {
     let log: VisitLog
+    @State private var showPhoto = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            if let data = log.photoData, let image = UIImage(data: data) {
+                Button { showPhoto = true } label: {
+                    Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 180)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("View visit photo and comparison")
+                .sheet(isPresented: $showPhoto) { VisitPhotoDetailView(log: log) }
+            }
             Text(log.date, format: .dateTime.year().month().day())
                 .font(.headline)
 

@@ -13,10 +13,14 @@ struct VisitLogSaveService {
         for spot: PilgrimageSpot,
         date: Date,
         notes: String,
-        in context: ModelContext
+        in context: ModelContext,
+        photo: VisitPhotoDraft? = nil
     ) throws {
         let wasVisited = spot.isVisited
         let log = VisitLog(date: date, notes: notes, spot: spot)
+        log.photoData = photo?.photoData
+        log.referencePhotoData = photo?.referencePhotoData
+        log.sourceAnimeTitleSnapshot = photo?.sourceAnimeTitle
         context.insert(log)
         // SwiftData can infer the inverse; don't append the same log twice.
         if !spot.visitLogs.contains(where: { $0 === log }) {
@@ -34,4 +38,12 @@ struct VisitLogSaveService {
             throw error
         }
     }
+}
+
+// Value snapshot taken when a camera capture or library selection is confirmed.
+// Keeping it separate from the live spot prevents later reference edits changing history.
+struct VisitPhotoDraft {
+    var photoData: Data
+    var referencePhotoData: Data?
+    var sourceAnimeTitle: String?
 }

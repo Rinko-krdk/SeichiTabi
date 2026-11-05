@@ -21,12 +21,15 @@ struct EditSpotView: View {
     @State private var note: String
     @State private var photoData: Data?
     @State private var isLoadingPhoto = false
+    @State private var referencePhotoData: Data?
+    @State private var isLoadingReference = false
     @State private var isFavorite: Bool
     @State private var isVisited: Bool
     @State private var latitude: String
     @State private var longitude: String
     
     @State private var showMap = false
+    @State private var showVisitEditor = false
     
     init(spot: PilgrimageSpot) {
         self.spot = spot
@@ -34,6 +37,7 @@ struct EditSpotView: View {
         _address = State(initialValue: spot.address)
         _note = State(initialValue: spot.note ?? "")
         _photoData = State(initialValue: spot.photoData)
+        _referencePhotoData = State(initialValue: spot.referencePhotoData)
         _isFavorite = State(initialValue: spot.isFavorite)
         _isVisited = State(initialValue: spot.isVisited)
         _latitude = State(initialValue: SpotCoordinate.text(for: spot.latitude))
@@ -51,7 +55,7 @@ struct EditSpotView: View {
     private func save() {
         guard let coordinate, canSave else { return }
         let draft = SpotDraft(name: name, address: address, coordinate: coordinate,
-                              isFavorite: isFavorite, isVisited: isVisited, note: note.isEmpty ? nil : note, photoData: photoData)
+                              isFavorite: isFavorite, isVisited: isVisited, note: note.isEmpty ? nil : note, photoData: photoData, referencePhotoData: referencePhotoData)
         do {
             try SpotSaveService().update(spot, with: draft, in: modelContext)
             dismiss()
@@ -85,10 +89,16 @@ struct EditSpotView: View {
                 Section("Source Work") { Text(title) }
             }
             SpotPhotoPicker(photoData: $photoData, isLoading: $isLoadingPhoto)
+            SpotPhotoPicker(photoData: $referencePhotoData, isLoading: $isLoadingReference, title: "Camera Reference")
             CoordinateFields(latitude: $latitude, longitude: $longitude)
             Section {
                 Button("Save", action: save)
-                    .disabled(!canSave || isLoadingPhoto)
+                    .disabled(!canSave || isLoadingPhoto || isLoadingReference)
+            }
+            Section {
+                Button("Add Visit Log", systemImage: "camera.badge.ellipsis") { showVisitEditor = true }
+                Text("New records use the saved camera reference. Save reference edits before adding a record.")
+                    .font(.footnote).foregroundStyle(.secondary)
             }
             VisitLogsSection(spot: spot)
 
@@ -112,6 +122,9 @@ struct EditSpotView: View {
                     }
                 }
             }
+        }
+        .sheet(isPresented: $showVisitEditor, onDismiss: { isVisited = spot.isVisited }) {
+            VisitLogEditorView(spot: spot)
         }
         .navigationTitle("Edit Spot")
         .operationError("Couldn't Save Spot", message: $saveError)

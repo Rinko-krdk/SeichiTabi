@@ -4,7 +4,7 @@ An iOS app for planning anime pilgrimage trips and recording visits. Currently a
 
 ## Current capabilities
 
-Source includes plan creation/deletion and completion status, spot creation/editing/deletion, favorite/visited flags, plan and spot maps, ongoing dashboards, completed-plan history/search, and imported-spot remote images. These flows still need business-level verification. Visit Log stores date and notes without a rating, and supports entry, cancellation and explicit saving with error feedback and retry. Saved logs are displayed read-only in the spot editor, reached through plan detail from Home or History; display acceptance remains developer-run. See ROADMAP for remaining work and verification limits. Camera, location detection and reusable templates are not implemented.
+Source includes plan creation/deletion and completion status, spot creation/editing/deletion, favorite/visited flags, plan and spot maps, ongoing dashboards, completed-plan history/search, and imported-spot remote images. These flows still need business-level verification. Visit Log stores date and notes without a rating, and supports entry, cancellation and explicit saving with error feedback and retry. Saved logs are displayed read-only in the spot editor, reached through plan detail from Home or History; display acceptance remains developer-run. See ROADMAP for remaining work and verification limits. Same-scene camera capture, visit photos and comparison export are implemented with developer device acceptance pending; location detection and reusable templates are not implemented.
 
 Ongoing now has a scrollable Ready page, persistent pending/ongoing/completed plan states, Stop/Resume and confirmed completion. Multiple plans can remain ongoing; reopening the app returns to Ready. The active dashboard includes a map with visit-status markers and an expanded view. Spot entry supports pasted Apple Maps place links and manual decimal coordinates before explicitly saving. Open Apple Maps, select a place or dropped pin, share/copy the link and paste it in Add Spot. Plan and spot maps exclude invalid coordinates. Plan/spot deletion explicitly saves and cascades through visit logs, with visible failure feedback and targeted recovery. UI acceptance remains developer-run.
 
@@ -13,6 +13,12 @@ Apple Maps link import and optional notes are implemented; copy/paste and app sw
 See [ROADMAP](docs/ROADMAP.md) for status and acceptance criteria, [ARCHITECTURE](docs/ARCHITECTURE.md) for data flow, and [AGENTS](AGENTS.md) for project instructions.
 
 Plan creation explicitly saves before dismissing. Plan Detail shows the trip date and an Edit Plan sheet for name, destination, date and notes in every plan status. Forms keep temporary drafts; cancellation does not write, and save failures preserve inputs for retry. Editing retains status, spots and visit logs. The developer reported this feature accepted with no issues on 2026-11-05; detailed device/layout coverage was not specified.
+
+## Same-scene camera
+
+Save a separate **Camera Reference** in Add/Edit Spot, then open **Add Visit Log** in the spot editor or check in from Ongoing. Already-visited spots can add another record without increasing progress. Choose **Take Photo**, align the reference using opacity/scale/drag (or move buttons), capture and confirm; only saving the record persists the photo and marks visited. Camera cancel keeps the prior draft. A library photo or text-only record is also supported. Saved reference edits are used for new records; existing records retain their reference/work snapshot.
+
+Tap a saved record's photo for a larger view. With a reference snapshot, choose **Comparison** or **Create Comparison**, then **Share Comparison**. Export places the reference above the clean real photo, keeps both complete, and includes the current spot name, record date and recorded work title when present. Sharing uses a temporary JPEG; the app does not automatically save to Photos. Permission denial offers Settings; unavailable/interrupted cameras show retry feedback. Real-device orientation/framing, permission and share-sheet acceptance remain pending (see ROADMAP).
 
 ## Environment
 

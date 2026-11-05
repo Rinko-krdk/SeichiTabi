@@ -142,6 +142,10 @@ struct ActivePilgrimageDashboard: View {
                         Text(spot.address)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
+                        if spot.isVisited {
+                            Label("Visited", systemImage: "checkmark.circle.fill")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
                     }
 
                     Spacer()
@@ -149,11 +153,10 @@ struct ActivePilgrimageDashboard: View {
                     Button {
                         viewModel.checkIn(spot)
                     } label: {
-                        Image(systemName: spot.isVisited ? "checkmark.circle.fill" : "circle")
+                        Image(systemName: spot.isVisited ? "plus.circle" : "circle")
                             .frame(minWidth: 44, minHeight: 44)
                     }
-                    .accessibilityLabel(spot.isVisited ? "Visited: \(spot.name)" : "Check in: \(spot.name)")
-                    .disabled(spot.isVisited)
+                    .accessibilityLabel(spot.isVisited ? "Add another visit: \(spot.name)" : "Check in: \(spot.name)")
                 }
                 .padding()
                 .background(Color(.systemBackground))

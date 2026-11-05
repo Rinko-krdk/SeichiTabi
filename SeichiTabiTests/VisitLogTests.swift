@@ -39,7 +39,8 @@ struct VisitLogTests {
 
         first.isVisited = true
         model.checkIn(first)
-        #expect(model.checkInSpot == nil)
+        #expect(model.checkInSpot === first)
+        #expect(first.visitLogs.isEmpty) // Revisit selection remains a draft.
     }
 
     @Test func savePersistsFieldsAndUpdatesPlanProgress() throws {
@@ -62,6 +63,7 @@ struct VisitLogTests {
         let log = try #require(reader.fetch(FetchDescriptor<VisitLog>()).first)
         #expect(log.date == date)
         #expect(log.notes == "A good visit")
+        #expect(log.photoData == nil && log.referencePhotoData == nil && log.sourceAnimeTitleSnapshot == nil)
         #expect(log.spot.isVisited)
         #expect(log.spot.visitLogs.count == 1)
         #expect(log.spot.visitLogs.first?.id == log.id)
@@ -87,7 +89,8 @@ struct VisitLogTests {
         other.name = "Pending edit"
         let failing = VisitLogSaveService(persist: { _ in throw SaveFailure.simulated })
         #expect(throws: SaveFailure.self) {
-            try failing.save(for: target, date: .now, notes: "Retry me", in: context)
+            try failing.save(for: target, date: .now, notes: "Retry me", in: context,
+                             photo: VisitPhotoDraft(photoData: Data([1, 2]), referencePhotoData: Data([3, 4]), sourceAnimeTitle: "Anime"))
         }
         #expect(target.isVisited == wasVisited)
         #expect(target.visitLogs.map(\.id) == existingIDs)
@@ -102,12 +105,16 @@ struct VisitLogTests {
         #expect(reloaded.visitLogs.map(\.id) == existingIDs)
         #expect(try reader.fetch(FetchDescriptor<PilgrimageSpot>()).contains { $0.name == "Pending edit" })
 
-        try VisitLogSaveService().save(for: target, date: .now, notes: "Retry me", in: context)
+        try VisitLogSaveService().save(for: target, date: .now, notes: "Retry me", in: context,
+                             photo: VisitPhotoDraft(photoData: Data([1, 2]), referencePhotoData: Data([3, 4]), sourceAnimeTitle: "Anime"))
         let retryReader = ModelContext(store)
         let logs = try retryReader.fetch(FetchDescriptor<VisitLog>())
         #expect(logs.count == existingIDs.count + 1)
         #expect(logs.filter { $0.notes == "Retry me" }.count == 1)
         #expect(target.isVisited && target.visitLogs.count == existingIDs.count + 1)
+        let savedPhoto = try #require(logs.first { $0.notes == "Retry me" })
+        #expect(savedPhoto.photoData == Data([1, 2]) && savedPhoto.referencePhotoData == Data([3, 4]))
+        #expect(savedPhoto.sourceAnimeTitleSnapshot == "Anime")
     }
 
     @Test func diskStoreSurvivesReopening() throws {

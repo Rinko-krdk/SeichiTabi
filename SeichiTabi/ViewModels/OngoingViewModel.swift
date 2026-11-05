@@ -62,7 +62,6 @@ final class OngoingViewModel {
     }
 
     func checkIn(_ spot: PilgrimageSpot) {
-        guard !spot.isVisited else { return }
         checkInSpot = spot
     }
 }

@@ -16,13 +16,13 @@ def main():
     sources = [
         "Models/PilgrimagePlan.swift", "Models/PilgrimageSpot.swift",
         "Models/VisitLog.swift", "Models/PlanStatus.swift", "Models/AnitabiSourceKey.swift",
-        "ViewModels/OngoingViewModel.swift", "Services/PlanStatusSaveService.swift",
+        "ViewModels/OngoingViewModel.swift", "ViewModels/PilgrimageCameraViewModel.swift", "Services/PlanStatusSaveService.swift",
         "Services/VisitLogSaveService.swift", "Services/PlanSaveService.swift", "Utilities/PlanMapLayout.swift",
         "Services/PilgrimageDeleteService.swift", "Services/SpotSaveService.swift",
         "Services/ImportedPlanSaveService.swift", "Utilities/SpotCoordinate.swift",
         "Repositories/PilgrimageImportRepository.swift", "RemoteModels/AnitabiBangumiResponse.swift",
         "ViewModels/ImportPlanViewModel.swift", "Services/AnitabiAPIService.swift",
-        "ViewModels/SpotMapPickerViewModel.swift", "Services/MapLocationService.swift", "Services/AppleMapsLinkService.swift", "Services/SpotPhotoEncoding.swift",
+        "ViewModels/SpotMapPickerViewModel.swift", "Services/MapLocationService.swift", "Services/AppleMapsLinkService.swift", "Services/SpotPhotoEncoding.swift", "Services/VisitComparisonService.swift",
     ]
     tests = [
         "OngoingTests.swift", "OngoingMigrationTests.swift",

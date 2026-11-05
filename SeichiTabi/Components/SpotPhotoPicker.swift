@@ -4,15 +4,16 @@ import PhotosUI
 struct SpotPhotoPicker: View {
     @Binding var photoData: Data?
     @Binding var isLoading: Bool
+    var title = "Photo"
     @State private var selectedItem: PhotosPickerItem?
     @State private var errorMessage: String?
     @State private var loadID = UUID()
 
     var body: some View {
-        Section("Photo") {
+        Section(title) {
             if let photoData, let image = UIImage(data: photoData) {
                 Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 220)
-                    .accessibilityLabel("Selected spot photo")
+                    .accessibilityLabel("Selected \(title.lowercased())")
             }
             PhotosPicker(selection: $selectedItem, matching: .images) {
                 Label(photoData == nil ? "Choose Photo" : "Replace Photo", systemImage: "photo.on.rectangle")

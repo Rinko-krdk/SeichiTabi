@@ -19,6 +19,7 @@ final class PilgrimageSpot {
     var isVisited: Bool
     var imageURL: String?
     @Attribute(.externalStorage) var photoData: Data?
+    @Attribute(.externalStorage) var referencePhotoData: Data?
     var anitabiBangumiID: Int?
     var anitabiPointID: String?
     var sourceAnimeTitle: String?

@@ -22,6 +22,8 @@ struct AddSpotView: View {
     @State private var note = ""
     @State private var photoData: Data?
     @State private var isLoadingPhoto = false
+    @State private var referencePhotoData: Data?
+    @State private var isLoadingReference = false
     @Environment(\.openURL) private var openURL
     @State private var mapsLink = ""
     @State private var isImporting = false
@@ -40,7 +42,7 @@ struct AddSpotView: View {
     private func save() {
         guard let coordinate, canSave else { return }
         let draft = SpotDraft(name: name, address: address, coordinate: coordinate,
-                              isFavorite: isFavorite, isVisited: false, note: note.isEmpty ? nil : note, photoData: photoData)
+                              isFavorite: isFavorite, isVisited: false, note: note.isEmpty ? nil : note, photoData: photoData, referencePhotoData: referencePhotoData)
         do {
             try SpotSaveService().add(draft, to: plan, in: modelContext)
             dismiss()
@@ -87,10 +89,11 @@ struct AddSpotView: View {
                     .buttonStyle(.plain)
                 }
                 SpotPhotoPicker(photoData: $photoData, isLoading: $isLoadingPhoto)
+                SpotPhotoPicker(photoData: $referencePhotoData, isLoading: $isLoadingReference, title: "Camera Reference")
                 CoordinateFields(latitude: $latitude, longitude: $longitude)
                 Section {
                     Button("Save", action: save)
-                        .disabled(!canSave || isImporting || isLoadingPhoto)
+                        .disabled(!canSave || isImporting || isLoadingPhoto || isLoadingReference)
                 }
             }
             .onChange(of: mapsLink) { importID = UUID(); isImporting = false; importError = nil }

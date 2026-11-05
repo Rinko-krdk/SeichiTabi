@@ -14,6 +14,9 @@ final class VisitLog {
     var date: Date
     var notes: String?
     var spot: PilgrimageSpot
+    @Attribute(.externalStorage) var photoData: Data?
+    @Attribute(.externalStorage) var referencePhotoData: Data?
+    var sourceAnimeTitleSnapshot: String?
 
     init(date: Date, notes: String? = nil, spot: PilgrimageSpot) {
         self.id = UUID()

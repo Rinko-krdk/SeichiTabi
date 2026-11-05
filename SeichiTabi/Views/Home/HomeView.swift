@@ -89,18 +89,7 @@ struct HomeView: View {
             }
             .listStyle(.plain)
             .navigationTitle("SeichiTabi") // App name
-            .toolbar {
-                // Camera button
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button {
-                        print("点击了打卡相机！")
-                    } label: {
-                        Image(systemName: "camera.viewfinder")
-                            .font(.title2)
-                            .bold()
-                    }
-                }
-            }
+
         }
         .operationError("Couldn't Delete Plan", message: $deleteError)
         .sheet(isPresented: $viewModel.showCreatePlanSheet) {

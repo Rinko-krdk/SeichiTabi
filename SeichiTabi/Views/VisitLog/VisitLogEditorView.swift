@@ -11,6 +11,22 @@ struct VisitLogEditorView: View {
     @State private var notes = ""
     @State private var saveError: String?
     @State private var didSave = false
+    @State private var photo: VisitPhotoDraft?
+    @State private var isLoadingPhoto = false
+    @State private var cameraRequest: CameraRequest?
+
+    private struct CameraRequest: Identifiable {
+        let id = UUID()
+        let reference: Data?
+        let workTitle: String?
+    }
+
+    private var photoBinding: Binding<Data?> {
+        Binding(get: { photo?.photoData }, set: { data in
+            photo = data.map { VisitPhotoDraft(photoData: $0, referencePhotoData: spot.referencePhotoData,
+                                               sourceAnimeTitle: spot.sourceAnimeTitle) }
+        })
+    }
 
     var body: some View {
         NavigationStack {
@@ -26,11 +42,33 @@ struct VisitLogEditorView: View {
                     TextField("Notes", text: $notes, axis: .vertical)
                 }
 
+                Section("Same-scene Camera") {
+                    if let data = spot.referencePhotoData, let image = UIImage(data: data) {
+                        Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 140)
+                            .accessibilityLabel("Saved camera reference")
+                    } else {
+                        Text("No saved reference. You can still take a photo, or add a camera reference in the spot editor.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Button(photo == nil ? "Take Photo" : "Retake Photo", systemImage: "camera") {
+                        cameraRequest = CameraRequest(reference: spot.referencePhotoData, workTitle: spot.sourceAnimeTitle)
+                    }
+                    .disabled(isLoadingPhoto)
+                }
+                SpotPhotoPicker(photoData: photoBinding, isLoading: $isLoadingPhoto, title: "Visit Photo")
+
                 Section {
                     Button("Save", action: save)
-                        .disabled(didSave)
+                        .disabled(didSave || isLoadingPhoto)
                 }
             }
+            .fullScreenCover(item: $cameraRequest) { request in
+                PilgrimageCameraView(referencePhotoData: request.reference) { data in
+                    photo = VisitPhotoDraft(photoData: data, referencePhotoData: request.reference,
+                                            sourceAnimeTitle: request.workTitle)
+                }
+            }
+            .interactiveDismissDisabled(isLoadingPhoto)
             .navigationTitle("Add Visit Log")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -54,7 +92,7 @@ struct VisitLogEditorView: View {
         guard !didSave else { return }
         do {
             try VisitLogSaveService().save(
-                for: spot, date: visitDate, notes: notes, in: modelContext
+                for: spot, date: visitDate, notes: notes, in: modelContext, photo: photo
             )
             didSave = true
             dismiss()

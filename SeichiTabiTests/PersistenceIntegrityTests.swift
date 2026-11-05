@@ -180,6 +180,11 @@ struct PersistenceIntegrityTests {
         context.autosaveEnabled = false
         let target = plan("Target", logs: 2)
         let survivor = plan("Survivor", logs: 1)
+        for log in target.spots.flatMap(\.visitLogs) {
+            log.photoData = Data([1, 2, 3])
+            log.referencePhotoData = Data([4, 5, 6])
+            log.sourceAnimeTitleSnapshot = "Original Anime"
+        }
         context.insert(target)
         context.insert(survivor)
         try context.save()
@@ -197,6 +202,9 @@ struct PersistenceIntegrityTests {
         #expect(target.spots.first === targetSpot)
         #expect(Set(targetSpot.visitLogs.map(\.id)) == originalIDs)
         #expect(targetSpot.visitLogs.allSatisfy { $0.spot === targetSpot })
+        #expect(targetSpot.visitLogs.allSatisfy {
+            $0.photoData == Data([1, 2, 3]) && $0.referencePhotoData == Data([4, 5, 6]) && $0.sourceAnimeTitleSnapshot == "Original Anime"
+        })
         #expect(survivor.note == "Pending unrelated edit")
         if saveBeforeRetry {
             try context.save() // A later autosave must not enact the failed deletion.
@@ -204,6 +212,10 @@ struct PersistenceIntegrityTests {
             #expect(try reader.fetchCount(FetchDescriptor<PilgrimagePlan>()) == 2)
             #expect(try reader.fetchCount(FetchDescriptor<PilgrimageSpot>()) == 2)
             #expect(try reader.fetchCount(FetchDescriptor<VisitLog>()) == 3)
+            let restored = try reader.fetch(FetchDescriptor<VisitLog>()).filter { originalIDs.contains($0.id) }
+            #expect(restored.count == 2 && restored.allSatisfy {
+                $0.photoData == Data([1, 2, 3]) && $0.referencePhotoData == Data([4, 5, 6]) && $0.sourceAnimeTitleSnapshot == "Original Anime"
+            })
             #expect(try reader.fetch(FetchDescriptor<PilgrimagePlan>()).contains { $0.note == "Pending unrelated edit" })
         }
         if deletePlan { try PilgrimageDeleteService().delete(target, in: context) }
