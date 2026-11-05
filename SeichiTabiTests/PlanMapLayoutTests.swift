@@ -5,6 +5,21 @@ import Testing
 @testable import SeichiTabi
 
 struct PlanMapLayoutTests {
+    @MainActor
+    @Test func visitPreferenceFiltersOnlyValidMapSpotsAndHandlesEmptyResults() {
+        let visited = PilgrimageSpot(name: "Visited", address: "", latitude: 35, longitude: 139, isVisited: true)
+        let pending = PilgrimageSpot(name: "Pending", address: "", latitude: 34, longitude: 135)
+        let invalid = PilgrimageSpot(name: "Invalid", address: "", latitude: .nan, longitude: 135)
+        let outOfRange = PilgrimageSpot(name: "Outside", address: "", latitude: 91, longitude: 135)
+        let all = [visited, pending, invalid, outOfRange]
+        #expect(PlanMapLayout.visibleSpots(in: all, showsVisited: true).map(\.name) == ["Visited", "Pending"])
+        #expect(PlanMapLayout.visibleSpots(in: all, showsVisited: false).map(\.name) == ["Pending"])
+        #expect(PlanMapLayout.visibleSpots(in: [], showsVisited: false).isEmpty)
+        let hidden = PlanMapLayout.visibleSpots(in: [visited, invalid, outOfRange], showsVisited: false)
+        #expect(hidden.isEmpty && PlanMapLayout.region(for: hidden.map { .init(latitude: $0.latitude, longitude: $0.longitude) }) == nil)
+        #expect(all.count == 4 && visited.isVisited && !pending.isVisited)
+    }
+
     @Test func emptyAndInvalidCoordinatesHaveNoRegion() {
         #expect(PlanMapLayout.region(for: []) == nil)
         let invalid: [PlanMapLayout.Coordinate] = [

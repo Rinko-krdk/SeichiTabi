@@ -13,13 +13,13 @@ nonisolated enum SpotPhotoEncoding {
         }
     }
 
-    static func jpeg(from data: Data) throws -> Data {
+    static func jpeg(from data: Data, maxPixelSize: Int = 1600) throws -> Data {
         guard data.count <= 30 * 1024 * 1024 else { throw Failure.tooLarge }
         guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: 1600,
+                kCGImageSourceThumbnailMaxPixelSize: max(1, maxPixelSize),
                 kCGImageSourceShouldCacheImmediately: true
               ] as CFDictionary) else { throw Failure.unreadable }
         let result = NSMutableData()

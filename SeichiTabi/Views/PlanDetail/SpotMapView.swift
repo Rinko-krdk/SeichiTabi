@@ -6,6 +6,7 @@ struct SpotMapView: View {
     let latitude: Double
     let longitude: Double
     @State private var position: MapCameraPosition = .automatic
+    @AppStorage(AppPreferences.mapStyleKey) private var preferredMapStyle: PreferredMapStyle = .standard
 
     private var coordinate: SpotCoordinate {
         SpotCoordinate(latitude: latitude, longitude: longitude)
@@ -17,6 +18,7 @@ struct SpotMapView: View {
                 Map(position: $position) {
                     Marker(name, coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
                 }
+                .mapStyle(preferredMapStyle.mapStyle)
                 .onAppear { updateCamera() }
                 .onChange(of: coordinate) { updateCamera() }
             } else {

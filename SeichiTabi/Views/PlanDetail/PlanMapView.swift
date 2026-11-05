@@ -14,19 +14,21 @@ struct PlanMapView: View {
     var showsVisitStatus = false
     var interactionModes: MapInteractionModes = .all
     var isCompact = false
+    @AppStorage(AppPreferences.mapStyleKey) private var preferredMapStyle: PreferredMapStyle = .standard
+    @AppStorage(AppPreferences.showsVisitedKey) private var showsVisited = true
     
     @State private var position: MapCameraPosition = .automatic
     @State private var framedCoordinates: [PlanMapLayout.Coordinate]?
     
     private var validSpots: [PilgrimageSpot] {
-        spots.filter { coordinate(for: $0).isValid }
+        PlanMapLayout.visibleSpots(in: spots, showsVisited: showsVisited)
     }
     
     var body: some View {
         Group {
             if validSpots.isEmpty {
                 if isCompact {
-                    Label("No valid map locations", systemImage: "map")
+                    Label("No visible map locations", systemImage: "map")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -34,7 +36,9 @@ struct PlanMapView: View {
                 } else {
                     ContentUnavailableView(
                         "No Map Locations", systemImage: "map",
-                        description: Text("Add valid coordinates to see your spots on the map.")
+                        description: Text(showsVisited
+                            ? "Add valid coordinates to see your spots on the map."
+                            : "Add unvisited spots with valid coordinates, or show visited spots in Settings.")
                     )
                     .background(Color(.secondarySystemBackground))
                 }
@@ -49,6 +53,7 @@ struct PlanMapView: View {
                         .tint(showsVisitStatus && spot.isVisited ? .green : .blue)
                     }
                 }
+                .mapStyle(preferredMapStyle.mapStyle)
                 .mapControls {
                     MapCompass()
                 }
@@ -62,7 +67,7 @@ struct PlanMapView: View {
         PlanMapLayout.Coordinate(latitude: spot.latitude, longitude: spot.longitude)
     }
 
-    // Names and visit flags don't change framing after the user pans or zooms.
+    // Reframe only when the visible coordinate set changes, including visit filtering.
     private var cameraCoordinates: [PlanMapLayout.Coordinate] {
         validSpots.map { coordinate(for: $0) }.sorted {
             if $0.latitude != $1.latitude { return $0.latitude < $1.latitude }

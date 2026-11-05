@@ -10,10 +10,11 @@ import SwiftData
 
 struct ContentView: View {
     enum Tab {
-        case home, ongoing, history
+        case home, ongoing, history, settings
     }
     
     @State private var selection: Tab = .home
+    @AppStorage(AppAppearance.storageKey) private var appearance: AppAppearance = .system
 
     var body: some View {
         TabView(selection: $selection) {
@@ -33,8 +34,14 @@ struct ContentView: View {
                     Label("History", systemImage: "books.vertical.fill")
                 }
                 .tag(Tab.history)
+            SettingsView()
+                .tabItem {
+                    Label("Settings", systemImage: "gearshape.fill")
+                }
+                .tag(Tab.settings)
         }
         .tint(.blue)
+        .preferredColorScheme(appearance.colorScheme)
     }
 }
 
@@ -42,6 +49,6 @@ struct ContentView: View {
 #Preview {
     ContentView()
         // Injecting the dummy container here provides database Wi-Fi
-        // to all its children tabs (HomeView, OngoingView, HistoryView)
+        // to all its children tabs
         .modelContainer(PreviewSampleData.container)
 }

@@ -8,6 +8,8 @@
 import SwiftUI
 
 struct UnifiedSpotCard: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     let spot: PilgrimageSpot
 
     var body: some View {
@@ -77,7 +79,7 @@ struct UnifiedSpotCard: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.systemBackground))
+        .background(Color(colorScheme == .dark ? .secondarySystemGroupedBackground : .systemBackground))
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .shadow(color: Color.black.opacity(0.04), radius: 10, x: 0, y: 4)
     }

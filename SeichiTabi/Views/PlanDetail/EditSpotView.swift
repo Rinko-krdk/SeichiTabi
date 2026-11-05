@@ -88,8 +88,10 @@ struct EditSpotView: View {
             if let title = spot.sourceAnimeTitle, !title.isEmpty {
                 Section("Source Work") { Text(title) }
             }
-            SpotPhotoPicker(photoData: $photoData, isLoading: $isLoadingPhoto)
-            SpotPhotoPicker(photoData: $referencePhotoData, isLoading: $isLoadingReference, title: "Camera Reference")
+            if !isVisited {
+                SpotPhotoPicker(photoData: $photoData, isLoading: $isLoadingPhoto)
+                SpotPhotoPicker(photoData: $referencePhotoData, isLoading: $isLoadingReference, title: "Camera Reference")
+            }
             CoordinateFields(latitude: $latitude, longitude: $longitude)
             Section {
                 Button("Save", action: save)
@@ -97,8 +99,10 @@ struct EditSpotView: View {
             }
             Section {
                 Button("Add Visit Log", systemImage: "camera.badge.ellipsis") { showVisitEditor = true }
-                Text("New records use the saved camera reference. Save reference edits before adding a record.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                if !isVisited {
+                    Text("New records use the saved camera reference. Save reference edits before adding a record.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
             }
             VisitLogsSection(spot: spot)
 

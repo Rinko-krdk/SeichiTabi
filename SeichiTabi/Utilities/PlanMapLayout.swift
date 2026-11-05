@@ -33,4 +33,12 @@ nonisolated enum PlanMapLayout {
     static func markerSymbol(isVisited: Bool) -> String {
         isVisited ? "checkmark" : "mappin"
     }
+
+    @MainActor
+    static func visibleSpots(in spots: [PilgrimageSpot], showsVisited: Bool) -> [PilgrimageSpot] {
+        spots.filter {
+            (showsVisited || !$0.isVisited)
+                && SpotCoordinate(latitude: $0.latitude, longitude: $0.longitude).isValid
+        }
+    }
 }

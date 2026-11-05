@@ -172,6 +172,10 @@ struct SpotPhotoTests {
         let decoded = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
         #expect(decoded.width == 1600 && decoded.height == 800)
         #expect((CGImageSourceGetType(source) as String?) == UTType.jpeg.identifier)
+        let cameraJPEG = try SpotPhotoEncoding.jpeg(from: original as Data, maxPixelSize: 3000)
+        let cameraSource = try #require(CGImageSourceCreateWithData(cameraJPEG as CFData, nil))
+        let cameraImage = try #require(CGImageSourceCreateImageAtIndex(cameraSource, 0, nil))
+        #expect(cameraImage.width == 2000 && cameraImage.height == 1000)
     }
 
     @Test func unreadableAndOversizedInputsAreRejected() {
@@ -278,6 +282,68 @@ enum BeforeCameraSchema: VersionedSchema {
 }
 
 extension SpotPhotoTests {
+    @Test func oneShotFocusDoesNotBecomeManualSelection() throws {
+        var selection = CameraFocusSelection()
+        var snapshot = CameraControlSnapshot(supportsPointFocus: true, supportsManualFocus: true)
+        selection.record(.focus(x: 0.2, y: 0.3))
+        // Even if the physical lens subsequently reports locked, no manual selection was made.
+        snapshot.manualFocus = selection.isManual
+        #expect(try snapshot.validated(.focus(x: 0.8, y: 0.7)) == .focus(x: 0.8, y: 0.7))
+        selection.record(.manualFocus(0.5))
+        snapshot.manualFocus = selection.isManual
+        #expect(throws: CameraControlError.unsupported) { try snapshot.validated(.focus(x: 0.5, y: 0.5)) }
+        selection.record(.automaticFocus)
+        snapshot.manualFocus = selection.isManual
+        #expect(try snapshot.validated(.focus(x: 0.5, y: 0.5)) == .focus(x: 0.5, y: 0.5))
+        selection.record(.manualFocus(0.4))
+        selection.record(.reset)
+        #expect(!selection.isManual)
+    }
+
+    @Test func zoomPresetsRespectActualDeviceRange() {
+        #expect(CameraZoomPresets.values(in: 1...1) == [1])
+        #expect(CameraZoomPresets.values(in: 1...2.5) == [1, 2])
+        #expect(CameraZoomPresets.values(in: 1...10) == [1, 2, 3, 5])
+        #expect(CameraZoomPresets.values(in: 1.2...1.8) == [1.2])
+        #expect(CameraZoomPresets.values(in: 0...10).isEmpty)
+    }
+
+    @Test func hiddenReferenceIgnoresMovementAndMagnification() {
+        let model = PilgrimageCameraViewModel(camera: ControlledCamera())
+        model.moveReference(by: CGSize(width: 10, height: -4))
+        model.scaleReference(by: 2)
+        model.showsReference = false
+        model.moveReference(by: CGSize(width: 100, height: 100))
+        model.scaleReference(by: 3)
+        model.showsReference = true
+        #expect(model.offset == CGSize(width: 10, height: -4) && model.scale == 2)
+        model.moveReference(by: CGSize(width: CGFloat.nan, height: 1))
+        model.scaleReference(by: .infinity)
+        #expect(model.offset == CGSize(width: 10, height: -4) && model.scale == 2)
+        model.scaleReference(by: 10)
+        #expect(model.scale == 4)
+    }
+
+    @Test func interruptionInvalidatesPendingCaptureAndKeepsRetryMessage() async throws {
+        let camera = ControlledCamera()
+        let model = PilgrimageCameraViewModel(camera: camera)
+        await model.start()
+        let capture = Task { await model.capture() }
+        for _ in 0..<1000 {
+            if camera.captureContinuation != nil { break }
+            await Task.yield()
+        }
+        _ = try #require(camera.captureContinuation)
+        camera.onInterruption?()
+        #expect(!model.isReady && !model.isBusy && model.errorMessage == PilgrimageCameraError.interrupted.localizedDescription)
+        camera.finishCapture(.success(Data([1])))
+        await capture.value
+        #expect(model.photoData == nil && model.errorMessage == PilgrimageCameraError.interrupted.localizedDescription)
+        await model.start()
+        #expect(model.isReady && model.errorMessage == nil)
+        model.stop()
+    }
+
     @Test(arguments: [false, true])
     func cameraMigrationSnapshotsReopenAndCascade(deletePlan: Bool) throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -445,10 +511,59 @@ extension SpotPhotoTests {
 @MainActor
 private final class ControlledCamera: PilgrimageCameraCapturing {
     var onInterruption: (@MainActor @Sendable () -> Void)?
+    var onZoomChanged: (@MainActor @Sendable (Double) -> Void)?
     var accessError: PilgrimageCameraError?
     var captureContinuation: CheckedContinuation<Data, Error>?
     var starts = 0
     var stops = 0
+    var zoomChanges: [(Double, Bool)] = []
+    var holdsZoom = false
+    var zoomError: Error?
+    var zoomContinuation: CheckedContinuation<Void, Error>?
+    func setZoom(_ value: Double, animated: Bool) async throws {
+        let callback = onZoomChanged
+        zoomChanges.append((value, animated))
+        if holdsZoom { try await withCheckedThrowingContinuation { zoomContinuation = $0 } }
+        if let zoomError { throw zoomError }
+        controls.zoom = value
+        callback?(value)
+    }
+    var controls = CameraControlSnapshot(zoomRange: 1...5, exposureRange: -2...2, flashModes: [.off, .auto, .on], supportsPointFocus: true)
+    var adjustmentError: Error?
+    var appliedChanges: [CameraControlChange] = []
+    var holdsAdjustment = false
+    var adjustmentContinuation: CheckedContinuation<CameraControlSnapshot, Error>?
+    func controlSnapshot() async throws -> CameraControlSnapshot { controls }
+    func apply(_ change: CameraControlChange) async throws -> CameraControlSnapshot {
+        if let adjustmentError { throw adjustmentError }
+        appliedChanges.append(change)
+        if holdsAdjustment {
+            return try await withCheckedThrowingContinuation { adjustmentContinuation = $0 }
+        }
+        switch change {
+        case .zoom(let value): controls.zoom = value
+        case .exposure(let value): controls.exposureBias = value
+        case .flash(let mode): controls.flash = mode
+        case .focus: break
+        case .reset:
+            controls.zoom = 1; controls.exposureBias = 0; controls.flash = .off
+            controls.manualExposure = false; controls.manualWhiteBalance = false; controls.manualFocus = false
+        case .lockExposure: controls.manualExposure = true
+        case .automaticExposure: controls.manualExposure = false
+        case .manualExposure(let iso, let duration): controls.iso = iso; controls.duration = duration
+        case .whiteBalance(let temperature, let tint):
+            controls.manualWhiteBalance = true; controls.temperature = temperature; controls.tint = tint
+        case .automaticWhiteBalance: controls.manualWhiteBalance = false
+        case .manualFocus(let value): controls.manualFocus = true; controls.lensPosition = value
+        case .automaticFocus: controls.manualFocus = false
+        }
+        return controls
+    }
+    func finishAdjustment(_ result: Result<CameraControlSnapshot, Error>) {
+        let continuation = adjustmentContinuation
+        adjustmentContinuation = nil
+        continuation?.resume(with: result)
+    }
     func requestAccess() async throws { if let accessError { throw accessError } }
     func start() async throws { starts += 1 }
     func stop() { stops += 1 }
@@ -463,6 +578,181 @@ private final class ControlledCamera: PilgrimageCameraCapturing {
 }
 
 extension SpotPhotoTests {
+    @Test func interactiveZoomCoalescesTargetsAndPreventsEarlyCapture() async throws {
+        let camera = ControlledCamera()
+        let model = PilgrimageCameraViewModel(camera: camera)
+        await model.start()
+        camera.holdsZoom = true
+        model.requestZoom(2, animated: false)
+        for _ in 0..<1000 { if camera.zoomContinuation != nil { break }; await Task.yield() }
+        let continuation = try #require(camera.zoomContinuation)
+        model.requestZoom(3, animated: false)
+        model.requestZoom(4, animated: false)
+        await model.capture()
+        #expect(camera.captureContinuation == nil && model.isZoomRequestPending)
+        camera.holdsZoom = false
+        camera.zoomContinuation = nil
+        continuation.resume()
+        for _ in 0..<1000 { if !model.isZoomRequestPending { break }; await Task.yield() }
+        #expect(camera.zoomChanges.count == 2)
+        #expect(camera.zoomChanges.last?.0 == 4 && camera.zoomChanges.last?.1 == false)
+        #expect(model.controls?.zoom == 4 && !model.isZoomRequestPending)
+        model.requestZoom(2, animated: true)
+        for _ in 0..<1000 { if !model.isZoomRequestPending { break }; await Task.yield() }
+        #expect(camera.zoomChanges.last?.0 == 2 && camera.zoomChanges.last?.1 == true)
+        #expect(model.controls?.zoom == 2)
+        model.stop()
+    }
+
+    @Test func oldZoomCallbacksCannotUpdateRestartedSession() async throws {
+        let camera = ControlledCamera()
+        let model = PilgrimageCameraViewModel(camera: camera)
+        await model.start()
+        camera.holdsZoom = true
+        model.requestZoom(3, animated: false)
+        for _ in 0..<1000 { if camera.zoomContinuation != nil { break }; await Task.yield() }
+        let continuation = try #require(camera.zoomContinuation)
+        model.stop()
+        await model.start()
+        camera.zoomContinuation = nil
+        continuation.resume()
+        for _ in 0..<30 { await Task.yield() }
+        #expect(model.isReady && !model.isZoomRequestPending && model.controls?.zoom == 1)
+        model.stop()
+    }
+
+    @Test func failedZoomAllowsRetryAndLeavesCameraReady() async {
+        let camera = ControlledCamera()
+        let model = PilgrimageCameraViewModel(camera: camera)
+        await model.start()
+        camera.zoomError = PilgrimageCameraError.interrupted
+        model.requestZoom(2, animated: false)
+        for _ in 0..<1000 { if !model.isZoomRequestPending { break }; await Task.yield() }
+        #expect(model.controlError != nil && model.isReady && model.controls?.zoom == 1)
+        camera.zoomError = nil
+        model.requestZoom(3, animated: false)
+        for _ in 0..<1000 { if !model.isZoomRequestPending { break }; await Task.yield() }
+        #expect(model.controlError == nil && model.controls?.zoom == 3)
+        model.stop()
+    }
+
+    @Test func cameraControlsValidateCapabilitiesRangesAndModes() throws {
+        var controls = CameraControlSnapshot(zoomRange: 1...5, exposureRange: -2...2, flashModes: [.off, .auto], supportsPointFocus: true)
+        #expect(try controls.validated(.zoom(1)) == .zoom(1))
+        #expect(try controls.validated(.zoom(5)) == .zoom(5))
+        #expect(try controls.validated(.exposure(-2)) == .exposure(-2))
+        #expect(try controls.validated(.focus(x: 0, y: 1)) == .focus(x: 0, y: 1))
+        for value in [0, 6, .nan, .infinity] {
+            #expect(throws: CameraControlError.outOfRange) { try controls.validated(.zoom(value)) }
+        }
+        #expect(throws: CameraControlError.unsupported) { try controls.validated(.flash(.on)) }
+        #expect(throws: CameraControlError.outOfRange) { try controls.validated(.focus(x: -0.1, y: 0.5)) }
+        #expect(throws: CameraControlError.outOfRange) { try controls.validated(.focus(x: .nan, y: 0.5)) }
+        #expect(throws: CameraControlError.unsupported) { try controls.validated(.lockExposure) }
+        #expect(throws: CameraControlError.unsupported) { try controls.validated(.whiteBalance(temperature: 5000, tint: 0)) }
+        #expect(throws: CameraControlError.unsupported) { try controls.validated(.manualFocus(0.5)) }
+        controls.supportsManualExposure = true
+        controls.isoRange = 50...1600
+        controls.durationRange = 0.001...1
+        #expect(throws: CameraControlError.unsupported) { try controls.validated(.manualExposure(iso: 100, duration: 0.01)) }
+        controls.manualExposure = true
+        #expect(try controls.validated(.manualExposure(iso: 1600, duration: 0.001)) == .manualExposure(iso: 1600, duration: 0.001))
+        #expect(throws: CameraControlError.outOfRange) { try controls.validated(.manualExposure(iso: .nan, duration: 0.01)) }
+        #expect(throws: CameraControlError.outOfRange) { try controls.validated(.manualExposure(iso: 100, duration: 0)) }
+        #expect(throws: CameraControlError.outOfRange) { try controls.validated(.manualExposure(iso: 100, duration: 2)) }
+        #expect(throws: CameraControlError.unsupported) { try controls.validated(.exposure(0)) }
+        controls.supportsManualFocus = true
+        controls.manualFocus = true
+        #expect(try controls.validated(.manualFocus(1)) == .manualFocus(1))
+        #expect(throws: CameraControlError.unsupported) { try controls.validated(.focus(x: 0.5, y: 0.5)) }
+        #expect(throws: CameraControlError.outOfRange) { try controls.validated(.manualFocus(.infinity)) }
+        controls.supportsManualWhiteBalance = true
+        #expect(try controls.validated(.whiteBalance(temperature: 2000, tint: -150)) == .whiteBalance(temperature: 2000, tint: -150))
+        #expect(throws: CameraControlError.outOfRange) { try controls.validated(.whiteBalance(temperature: 10001, tint: 0)) }
+        #expect(throws: CameraControlError.outOfRange) { try controls.validated(.whiteBalance(temperature: 5000, tint: .nan)) }
+        let gains = CameraControlSnapshot.whiteBalanceGains(red: -1, green: 2, blue: 50, maximum: 4)
+        #expect(gains.red == 1 && gains.green == 2 && gains.blue == 4)
+        let invalidGains = CameraControlSnapshot.whiteBalanceGains(red: .nan, green: .infinity, blue: 2, maximum: .nan)
+        #expect(invalidGains.red == 1 && invalidGains.green == 1 && invalidGains.blue == 1)
+    }
+
+    @Test func cameraControlFailureRetryAndResetPreserveReferenceAlignment() async throws {
+        let camera = ControlledCamera()
+        camera.controls.supportsManualExposure = true
+        camera.controls.supportsManualWhiteBalance = true
+        camera.controls.supportsManualFocus = true
+        camera.controls.isoRange = 50...1600
+        camera.controls.durationRange = 0.001...1
+        let model = PilgrimageCameraViewModel(camera: camera)
+        await model.start()
+        #expect(model.isReady && model.controls?.zoom == 1)
+        await model.adjustCamera(.zoom(3))
+        #expect(model.controls?.zoom == 3 && model.controlError == nil)
+        camera.adjustmentError = PilgrimageCameraError.interrupted
+        await model.adjustCamera(.exposure(1))
+        #expect(model.controlError != nil && model.isReady && !model.isAdjustingCamera && model.controls?.exposureBias == 0)
+        camera.adjustmentError = nil
+        await model.adjustCamera(.exposure(1))
+        #expect(model.controlError == nil && model.controls?.exposureBias == 1)
+        await model.adjustCamera(.lockExposure)
+        await model.adjustCamera(.manualExposure(iso: 400, duration: 0.01))
+        await model.adjustCamera(.whiteBalance(temperature: 6000, tint: 10))
+        await model.adjustCamera(.manualFocus(0.2))
+        #expect(model.controls?.manualExposure == true && model.controls?.iso == 400 && model.controls?.duration == 0.01)
+        #expect(model.controls?.manualWhiteBalance == true && model.controls?.manualFocus == true)
+        model.scale = 2
+        model.offset = CGSize(width: 10, height: 20)
+        model.opacity = 0.7
+        await model.adjustCamera(.reset)
+        #expect(model.controls?.zoom == 1 && model.controls?.exposureBias == 0 && model.controls?.flash == .off)
+        #expect(model.controls?.manualExposure == false && model.controls?.manualWhiteBalance == false && model.controls?.manualFocus == false)
+        #expect(model.scale == 2 && model.offset == CGSize(width: 10, height: 20) && model.opacity == 0.7)
+        let count = camera.appliedChanges.count
+        await model.adjustCamera(.zoom(.nan))
+        #expect(model.controlError != nil && camera.appliedChanges.count == count)
+        model.stop()
+    }
+
+    @Test(arguments: [false, true])
+    func cameraAdjustmentBlocksCaptureAndIgnoresOldCompletion(fails: Bool) async throws {
+        let camera = ControlledCamera()
+        let model = PilgrimageCameraViewModel(camera: camera)
+        await model.start()
+        camera.holdsAdjustment = true
+        let request = Task { await model.adjustCamera(.zoom(3)) }
+        for _ in 0..<100 {
+            if camera.adjustmentContinuation != nil { break }
+            await Task.yield()
+        }
+        _ = try #require(camera.adjustmentContinuation)
+        #expect(model.isAdjustingCamera)
+        await model.capture()
+        #expect(camera.captureContinuation == nil)
+        await model.adjustCamera(.exposure(1))
+        #expect(camera.appliedChanges.count == 1)
+        model.stop()
+        await model.start()
+        var old = camera.controls
+        old.zoom = 3
+        camera.finishAdjustment(fails ? .failure(PilgrimageCameraError.interrupted) : .success(old))
+        await request.value
+        #expect(model.isReady && !model.isAdjustingCamera && model.controls?.zoom == 1 && model.controlError == nil)
+        model.stop()
+    }
+
+    @Test(arguments: [-1.0, 0.0, 0.75, 2.0, Double.nan])
+    func cameraReferencePreferencesInitializeAndReset(opacity: Double) {
+        let model = PilgrimageCameraViewModel(camera: ControlledCamera(), defaultOpacity: opacity, defaultShowsReference: false)
+        let expected = opacity.isFinite ? min(1, max(0, opacity)) : 0.5
+        #expect(model.opacity == expected && !model.showsReference)
+        model.opacity = 0.1
+        model.showsReference = true
+        model.scale = 2
+        model.offset = CGSize(width: 5, height: 7)
+        model.resetReference()
+        #expect(model.opacity == expected && !model.showsReference && model.scale == 1 && model.offset == .zero)
+    }
+
     @Test func cameraDenialRetryAndReferenceReset() async {
         let camera = ControlledCamera()
         let model = PilgrimageCameraViewModel(camera: camera)

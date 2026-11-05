@@ -8,6 +8,8 @@ import SwiftUI
 
 // MARK: - Subviews
 struct StatBox: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     let title: String
     let count: String
     let icon: String
@@ -30,7 +32,7 @@ struct StatBox: View {
                 .foregroundColor(.primary)
         }
         .padding(16)
-        .background(Color(.systemBackground))
+        .background(Color(colorScheme == .dark ? .secondarySystemGroupedBackground : .systemBackground))
         .cornerRadius(16)
         .shadow(color: Color.black.opacity(0.02), radius: 6, x: 0, y: 3)
     }

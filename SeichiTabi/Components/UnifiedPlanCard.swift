@@ -9,6 +9,8 @@ import SwiftUI
 import MapKit
 
 struct UnifiedPlanCard: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     // Directly inject the SwiftData Model
     let plan: PilgrimagePlan
     var showsNavigationHint = true
@@ -53,7 +55,7 @@ struct UnifiedPlanCard: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.systemBackground))
+        .background(Color(colorScheme == .dark ? .secondarySystemGroupedBackground : .systemBackground))
         .cornerRadius(24)
         .shadow(color: Color.black.opacity(0.03), radius: 10, x: 0, y: 5)
     }
