@@ -14,6 +14,7 @@ struct PlanDetailView: View {
     @State private var viewModel = PlanDetailViewModel()
     @State private var selectedSpot: PilgrimageSpot?
     @State private var showMap = false
+    @State private var showEditPlan = false
     @State private var confirmCompletion = false
     @State private var statusError: String?
     @State private var errorTitle = "Couldn't Save Plan"
@@ -35,6 +36,8 @@ struct PlanDetailView: View {
             Section("Plan") {
                 Text(plan.animeTitle)
                 Text(plan.destination)
+                Text(plan.date, format: .dateTime.year().month().day())
+                    .foregroundStyle(.secondary)
                 Text(plan.hasStarted && !plan.isCompleted ? "进行中" : (plan.isCompleted ? "已留念" : "待出行"))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -42,6 +45,7 @@ struct PlanDetailView: View {
                     Text(note)
                         .foregroundStyle(.secondary)
                 }
+                Button("Edit Plan", systemImage: "pencil") { showEditPlan = true }
                 Button {
                     if plan.isCompleted {
                         saveStatus(.pending)
@@ -125,6 +129,9 @@ struct PlanDetailView: View {
         }
         .sheet(isPresented: $viewModel.showAddSpotSheet) {
             AddSpotView(plan: plan)
+        }
+        .sheet(isPresented: $showEditPlan) {
+            EditPlanView(plan: plan)
         }
         .navigationDestination(item: $selectedSpot) { spot in
             EditSpotView(spot: spot)

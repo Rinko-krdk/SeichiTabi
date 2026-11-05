@@ -18,7 +18,15 @@ This is maintained project state, not a session journal. Status is based on sour
 - Anitabi import code is retained but its UI entry points are temporarily disabled; live responses have omitted spot coordinates. Existing imported data remains available.
 - SwiftData disk storage has focused macOS save/reopen, relationship deletion and migration tests. iOS runtime, UI and broader historical upgrades remain pending.
 
-## Active Development — External Apple Maps place links
+## Active Development — Plan metadata editing and reliable saves
+
+Implemented: Plan Detail shows the trip date and opens an Edit Plan sheet for pending, ongoing and completed plans. Create/edit forms share draft fields; name/destination are trimmed and required, past dates are accepted, and notes preserve whitespace and can be cleared. PlanSaveService explicitly saves before dismissing, retains form inputs on failure, removes only a failed creation or restores only the edited fields, and rejects unavailable targets. Status, cover, spots, photos, sources and logs are preserved; no schema changes.
+
+Verification: generic iOS Simulator-target build passed; `python3 scripts/test_host.py` passed 76 test functions across 18 suites on macOS, including the cross-context deletion regression. No remaining automated failures; no Simulator-dependent tests were run. Tests cover disk reopening, three plan states, invalid fields, immediate/later retry, unrelated edits, associated data and deletion. Developer reported this feature accepted with no issues on 2026-11-05. The tested device/runtime and individual checklist results were not specified; this does not establish broader migration or layout coverage.
+
+Developer checklist: create and cancel; edit all three statuses; Cancel/swipe and reopen; clear notes; save and relaunch; confirm date sorting and History search reflect edits; check large text, dark appearance and iPad. Check visible save-error feedback/retry where feasible. Feature acceptance was reported by the developer; the checklist remains a reference for regression checks.
+
+## Previous milestone — External Apple Maps place links
 
 Implemented: open Apple Maps from Add Spot, copy a place/pin link there and paste it into SeichiTabi. Import coordinates/name/address into editable draft fields, then explicitly save. In-app search and pin selection are removed from the add flow; existing map previews and stored data remain. Links without precise coordinates require manual entry; map viewport centers and routes are not imported.
 
@@ -52,7 +60,7 @@ Objective: select Anitabi spots to create a plan or append to an existing plan, 
 
 Verification: generic iOS Simulator-target app build passed on Xcode 27.0. `python3 scripts/test_host.py` passed 46 test functions across ten suites on macOS, including parameterized cases for completed/ongoing targets and immediate/later retries. Tests cover partial selection, source mapping and batch/target deduplication, per-plan independence, renamed/legacy spots, target deletion (including another context), provenance reopening and additive-source migration followed by import/logging/deletion. The fixture snapshots the preceding committed schema; historical migration fixtures remain intact. No remaining automated failures. No Simulator UI or iOS upgrade checks were run by the agent; these remain developer acceptance work.
 
-Developer acceptance: create from a subset using edited metadata; append another work from pending/ongoing/History plans; verify all-existing/zero-selection states, duplicate hints, cancel, repeated import, rename-then-reimport, save/retry and restart. Check source titles, nil-source legacy warning, large text, dark appearance and iPad. Next: collect these results and separately revisit plan metadata editing and network/API error coverage. Links, shared anime entities and external synchronization remain deferred.
+Developer acceptance: create from a subset using edited metadata; append another work from pending/ongoing/History plans; verify all-existing/zero-selection states, duplicate hints, cancel, repeated import, rename-then-reimport, save/retry and restart. Check source titles, nil-source legacy warning, large text, dark appearance and iPad. Next: collect these results. Plan metadata editing is implemented in the active milestone; network/API error coverage remains deferred. Links, shared anime entities and external synchronization remain deferred.
 
 ## Previous milestone — Local data reliability
 
@@ -124,7 +132,7 @@ Acceptance: meaningful automated tests pass, invalid coordinates cannot be saved
 
 ### M3 — Remaining 1.0 product scope
 
-Cross-work plans with source provenance are implemented. Preserve these remaining product goals as planned, not implemented: plan metadata editing, independent anime/site organization, user location and nearby detection, camera reference with adjustable overlay, and visit photos. Confirm the smallest useful scope before each milestone; do not redesign current models merely to match the old speculative schema. Validate permission denial, device behavior and data storage as each capability is added.
+Cross-work plans with source provenance are implemented. Preserve these remaining product goals as planned, not implemented: independent anime/site organization, user location and nearby detection, camera reference with adjustable overlay, and visit photos. Confirm the smallest useful scope before each milestone; do not redesign current models merely to match the old speculative schema. Validate permission denial, device behavior and data storage as each capability is added.
 
 1.0 acceptance: a user can plan, locate a destination, record and revisit a visit reliably; the agreed camera/reference and anime organization scope is usable; local data survives relaunch and supported upgrades; clean-checkout build and primary user flows are verified.
 

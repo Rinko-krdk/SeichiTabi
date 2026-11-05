@@ -12,6 +12,8 @@ Apple Maps link import and optional notes are implemented; copy/paste and app sw
 
 See [ROADMAP](docs/ROADMAP.md) for status and acceptance criteria, [ARCHITECTURE](docs/ARCHITECTURE.md) for data flow, and [AGENTS](AGENTS.md) for project instructions.
 
+Plan creation explicitly saves before dismissing. Plan Detail shows the trip date and an Edit Plan sheet for name, destination, date and notes in every plan status. Forms keep temporary drafts; cancellation does not write, and save failures preserve inputs for retry. Editing retains status, spots and visit logs. The developer reported this feature accepted with no issues on 2026-11-05; detailed device/layout coverage was not specified.
+
 ## Environment
 
 - Xcode project: `SeichiTabi.xcodeproj`; scheme: `SeichiTabi`.

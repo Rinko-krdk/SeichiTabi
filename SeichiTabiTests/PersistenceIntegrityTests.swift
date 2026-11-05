@@ -8,6 +8,121 @@ struct PersistenceIntegrityTests {
     private enum Failure: Error { case simulated }
     private let schema = Schema([PilgrimagePlan.self, PilgrimageSpot.self, VisitLog.self])
 
+    @Test(arguments: [PlanStatus.pending, .ongoing, .completed])
+    func planMetadataPersistsWithoutChangingOwnedData(status: PlanStatus) throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "Plan.store")
+        let store = try ModelContainer(for: schema, configurations: ModelConfiguration(url: url))
+        let context = ModelContext(store)
+        let date = Date(timeIntervalSince1970: 1000)
+        let created = try PlanSaveService().create(PlanDraft(name: "  Trip\n", destination: " Tokyo ", date: date, note: " Original "), in: context)
+        let reader = ModelContext(try ModelContainer(for: schema, configurations: ModelConfiguration(url: url)))
+        let saved = try #require(reader.fetch(FetchDescriptor<PilgrimagePlan>()).first)
+        #expect(saved.id == created.id && saved.animeTitle == "Trip" && saved.destination == "Tokyo")
+        #expect(saved.date == date && saved.note == " Original " && saved.status == .pending && saved.spots.isEmpty)
+
+        created.status = status
+        created.coverImageURL = "https://example.com/cover.jpg"
+        let location = spot("Place")
+        location.photoData = Data([1, 2, 3])
+        location.anitabiBangumiID = 7; location.anitabiPointID = "point"
+        location.isVisited = true
+        let log = VisitLog(date: date, notes: "Memory", spot: location)
+        location.visitLogs = [log]
+        created.spots = [location]
+        try context.save()
+        let flags = (created.hasStarted, created.isCompleted)
+        var draft = PlanDraft(plan: created)
+        draft.name = " Renamed "; draft.destination = " Kyoto "; draft.date = date.addingTimeInterval(86400); draft.note = ""
+        #expect(created.animeTitle == "Trip" && created.note == " Original ") // Draft changes do not mutate the model.
+        try PlanSaveService().update(created, with: draft, in: context)
+        let reopened = ModelContext(try ModelContainer(for: schema, configurations: ModelConfiguration(url: url)))
+        let updated = try #require(reopened.fetch(FetchDescriptor<PilgrimagePlan>()).first)
+        #expect(updated.id == created.id && updated.animeTitle == "Renamed" && updated.destination == "Kyoto")
+        #expect(updated.date == draft.date && updated.note == "")
+        #expect(updated.hasStarted == flags.0 && updated.isCompleted == flags.1)
+        #expect(updated.coverImageURL == "https://example.com/cover.jpg")
+        let retained = try #require(updated.spots.first)
+        #expect(updated.spots.count == 1 && retained.isVisited && retained.photoData == Data([1, 2, 3]))
+        #expect(retained.anitabiBangumiID == 7 && retained.anitabiPointID == "point")
+        #expect(retained.visitLogs.count == 1 && retained.visitLogs.first?.id == log.id)
+        #expect(retained.visitLogs.first?.spot === retained)
+        try PilgrimageDeleteService().delete(updated, in: reopened)
+        let afterDeletion = ModelContext(try ModelContainer(for: schema, configurations: ModelConfiguration(url: url)))
+        #expect(try afterDeletion.fetchCount(FetchDescriptor<PilgrimageSpot>()) == 0)
+        #expect(try afterDeletion.fetchCount(FetchDescriptor<VisitLog>()) == 0)
+    }
+
+    @Test(arguments: [false, true])
+    func planSaveFailureRestoresOnlyTargetAndRetryDoesNotDuplicate(saveBeforeRetry: Bool) throws {
+        let store = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = ModelContext(store)
+        context.autosaveEnabled = false
+        let target = plan("Target", logs: 1)
+        target.note = nil
+        let other = plan("Other", logs: 0)
+        context.insert(target); context.insert(other); try context.save()
+        let originalDate = target.date
+        other.note = "Pending edit"
+        let draft = PlanDraft(name: "Changed", destination: "Kyoto", date: .distantPast, note: " Keep whitespace ")
+        let failing = PlanSaveService(persist: { $0.processPendingChanges(); throw Failure.simulated })
+        #expect(throws: Failure.self) { try failing.create(draft, in: context) }
+        #expect(throws: Failure.self) { try failing.update(target, with: draft, in: context) }
+        #expect(target.animeTitle == "Target" && target.destination == "Tokyo" && target.date == originalDate && target.note == nil)
+        #expect(other.note == "Pending edit" && target.spots.first?.visitLogs.count == 1)
+        if saveBeforeRetry { try context.save() }
+        #expect(try ModelContext(store).fetchCount(FetchDescriptor<PilgrimagePlan>()) == 2)
+        try PlanSaveService().create(draft, in: context)
+        try PlanSaveService().update(target, with: draft, in: context)
+        let reader = ModelContext(store)
+        let plans = try reader.fetch(FetchDescriptor<PilgrimagePlan>())
+        #expect(plans.count == 3 && plans.filter { $0.animeTitle == "Changed" }.count == 2)
+        #expect(plans.first { $0.id == target.id }?.note == " Keep whitespace ")
+        #expect(plans.first { $0.id == other.id }?.note == "Pending edit")
+    }
+
+    @Test func planMetadataSaveRejectsDeletionInAnotherContext() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "DeletedPlan.store")
+        let store = try ModelContainer(for: schema, configurations: ModelConfiguration(url: url))
+        let editor = ModelContext(store)
+        editor.autosaveEnabled = false
+        let target = try PlanSaveService().create(PlanDraft(name: "Original", destination: "Tokyo"), in: editor)
+        let remover = ModelContext(store)
+        let removed = try #require(remover.fetch(FetchDescriptor<PilgrimagePlan>()).first)
+        try PilgrimageDeleteService().delete(removed, in: remover)
+        #expect(throws: PlanSaveError.targetUnavailable) {
+            try PlanSaveService().update(target, with: PlanDraft(name: "Changed", destination: "Kyoto"), in: editor)
+        }
+        #expect(target.animeTitle == "Original" && !editor.hasChanges)
+        let reader = ModelContext(try ModelContainer(for: schema, configurations: ModelConfiguration(url: url)))
+        #expect(try reader.fetchCount(FetchDescriptor<PilgrimagePlan>()) == 0)
+    }
+
+    @Test func invalidPlanDraftsAndUnavailableTargetsCannotBeSaved() throws {
+        let store = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = ModelContext(store)
+        let target = plan("Target", logs: 0)
+        context.insert(target); try context.save()
+        for draft in [PlanDraft(name: " \n", destination: "Tokyo"), PlanDraft(name: "Trip", destination: "\t ")] {
+            #expect(throws: PlanSaveError.invalidFields) { try PlanSaveService().create(draft, in: context) }
+            #expect(throws: PlanSaveError.invalidFields) { try PlanSaveService().update(target, with: draft, in: context) }
+        }
+        #expect(!context.hasChanges)
+        let draft = PlanDraft(name: "Changed", destination: "Kyoto")
+        let otherContext = ModelContext(store)
+        #expect(throws: PlanSaveError.targetUnavailable) { try PlanSaveService().update(target, with: draft, in: otherContext) }
+        context.delete(target)
+        #expect(throws: PlanSaveError.targetUnavailable) { try PlanSaveService().update(target, with: draft, in: context) }
+        try context.save()
+        #expect(throws: PlanSaveError.targetUnavailable) { try PlanSaveService().update(target, with: draft, in: context) }
+        #expect(try context.fetchCount(FetchDescriptor<PilgrimagePlan>()) == 0)
+    }
+
     private func spot(_ name: String) -> PilgrimageSpot {
         PilgrimageSpot(name: name, address: "Tokyo", latitude: 35.7, longitude: 139.7)
     }

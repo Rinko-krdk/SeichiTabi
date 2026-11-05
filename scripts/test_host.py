@@ -17,7 +17,7 @@ def main():
         "Models/PilgrimagePlan.swift", "Models/PilgrimageSpot.swift",
         "Models/VisitLog.swift", "Models/PlanStatus.swift", "Models/AnitabiSourceKey.swift",
         "ViewModels/OngoingViewModel.swift", "Services/PlanStatusSaveService.swift",
-        "Services/VisitLogSaveService.swift", "Utilities/PlanMapLayout.swift",
+        "Services/VisitLogSaveService.swift", "Services/PlanSaveService.swift", "Utilities/PlanMapLayout.swift",
         "Services/PilgrimageDeleteService.swift", "Services/SpotSaveService.swift",
         "Services/ImportedPlanSaveService.swift", "Utilities/SpotCoordinate.swift",
         "Repositories/PilgrimageImportRepository.swift", "RemoteModels/AnitabiBangumiResponse.swift",

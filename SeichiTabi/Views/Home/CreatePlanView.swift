@@ -4,45 +4,41 @@ import SwiftData
 struct CreatePlanView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
-    @State private var planName = ""
-    @State private var destination = ""
-    @State private var note = ""
-    @State private var date = Date()
+    @State private var draft = PlanDraft()
+    @State private var saveError: String?
     @State private var didSave = false
 
-    private var trimmedName: String { planName.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var trimmedDestination: String { destination.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var canSave: Bool { !trimmedName.isEmpty && !trimmedDestination.isEmpty && !didSave }
+    private var canSave: Bool { draft.isValid && !didSave }
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Plan") { TextField("Plan Name", text: $planName) }
-                Section("Destination") { TextField("Destination", text: $destination) }
-                Section("Note") { TextField("Note", text: $note) }
-                Section("Date") { DatePicker("Trip Date", selection: $date, displayedComponents: .date) }
+                PlanFormFields(draft: $draft)
 
                 Section {
-                    Button("Create Plan") {
-                        let plan = makeDraft()
-                        modelContext.insert(plan)
-                        didSave = true
-                        dismiss()
-                    }
-                    .disabled(!canSave)
+                    Button("Create Plan", action: save)
+                        .disabled(!canSave)
                 } footer: {
                     Text("Create a plan, then add spots using the map or coordinates.")
                 }
             }
             .navigationTitle("New Pilgrimage")
+            .operationError("Couldn't Create Plan", message: $saveError)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
         }
     }
 
-    private func makeDraft() -> PilgrimagePlan {
-        PilgrimagePlan(animeTitle: trimmedName, destination: trimmedDestination, date: date, note: note)
+    private func save() {
+        guard canSave else { return }
+        do {
+            try PlanSaveService().create(draft, in: modelContext)
+            didSave = true
+            dismiss()
+        } catch {
+            saveError = "Your plan couldn't be created. Your entries are still here. Please try again.\n\(error.localizedDescription)"
+        }
     }
 
 }
