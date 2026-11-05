@@ -14,8 +14,6 @@ struct PlanDetailView: View {
     @State private var viewModel = PlanDetailViewModel()
     @State private var selectedSpot: PilgrimageSpot?
     @State private var showMap = false
-    @State private var showImport = false
-    @State private var importSummary: String?
     @State private var confirmCompletion = false
     @State private var statusError: String?
     @State private var errorTitle = "Couldn't Save Plan"
@@ -59,8 +57,6 @@ struct PlanDetailView: View {
             }
             
             Section("Spots") {
-                Button("Import from Anitabi", systemImage: "square.and.arrow.down") { showImport = true }
-                if let importSummary { Text(importSummary).font(.footnote).foregroundStyle(.secondary) }
                 if plan.spots.isEmpty {
                     Text("No spots added yet.")
                         .foregroundStyle(.secondary)
@@ -129,11 +125,6 @@ struct PlanDetailView: View {
         }
         .sheet(isPresented: $viewModel.showAddSpotSheet) {
             AddSpotView(plan: plan)
-        }
-        .sheet(isPresented: $showImport) {
-            AppendAnitabiSpotsView(plan: plan) { result in
-                importSummary = "Added \(result.addedSpotCount) spots. Skipped \(result.skippedDuplicateCount) existing or repeated spots."
-            }
         }
         .navigationDestination(item: $selectedSpot) { spot in
             EditSpotView(spot: spot)

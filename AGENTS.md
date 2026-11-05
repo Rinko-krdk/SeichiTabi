@@ -22,7 +22,20 @@ SeichiTabi is an iOS anime pilgrimage planner using SwiftUI, Observation, SwiftD
 
 Keep minor fixes lightweight. For significant features, persistence changes or refactors, explain scope, acceptance criteria, affected layers and verification before editing. Proceed within existing authorization; respect explicit approval gates.
 
-Use the commands in README. Run relevant available checks and inspect the final diff. Add meaningful business tests for risky behavior; template tests do not verify business logic. For persistence changes include save/reload, relationships and deletion checks; for maps include empty and invalid-coordinate cases. Report passed, failed, blocked and unexecuted checks separately. Manual/device checks remain necessary where automation cannot establish behavior.
+### Risk-based testing
+
+- Add or update automated tests alongside implementation when they provide meaningful regression protection. Inspect existing tests before creating test files; prefer extending the relevant suite.
+- Prioritize business logic, persistence, migrations, API parsing, data transformations and complex state transitions. Add regression tests for reproducible bugs when feasible. For persistence changes include save/reload, relationships and deletion checks; for maps include empty and invalid-coordinate cases.
+- Do not add tests solely to increase coverage or test-file counts. Avoid redundant tests and tests that merely verify mock behavior. UI styling and simple layout changes generally do not require new unit tests.
+- Preserve valuable existing tests. Do not delete or reorganize tests without a clear justification.
+
+Validation workflow:
+
+1. Identify impacted functionality and existing tests.
+2. Implement changes and add or update necessary tests.
+3. Use README commands to run relevant available tests and checks; resolve failures.
+4. Run broader regression tests when shared or critical components are affected, subject to the Simulator restrictions below. Inspect the final diff.
+5. Report passed, failed, blocked and unexecuted checks separately, along with untested areas and remaining risks. Manual/device checks remain necessary where automation cannot establish behavior.
 
 ### SeichiTabi feature-development verification
 

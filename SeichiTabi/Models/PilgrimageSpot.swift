@@ -12,14 +12,18 @@ import SwiftData
 final class PilgrimageSpot {
     var name: String
     var address: String
+    var note: String?
     var latitude: Double
     var longitude: Double
     var isFavorite: Bool
     var isVisited: Bool
     var imageURL: String?
+    @Attribute(.externalStorage) var photoData: Data?
     var anitabiBangumiID: Int?
     var anitabiPointID: String?
     var sourceAnimeTitle: String?
+    var anitabiOrigin: String?
+    var anitabiOriginURL: String?
 
     var anitabiSourceKey: AnitabiSourceKey? {
         guard let anitabiBangumiID, let anitabiPointID else { return nil }

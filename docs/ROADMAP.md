@@ -15,10 +15,34 @@ This is maintained project state, not a session journal. Status is based on sour
 - Plan creation/deletion and completion/reopening; spot creation/editing/deletion; favorites and visited flags.
 - Ongoing plan selection, dashboard progress, start/end actions; completed-plan history and search.
 - Plan and spot map previews/details; remote image display.
-- Anitabi import service, decoding and model mapping. Live API behavior, malformed payloads, error handling and offline behavior need checks.
+- Anitabi import code is retained but its UI entry points are temporarily disabled; live responses have omitted spot coordinates. Existing imported data remains available.
 - SwiftData disk storage has focused macOS save/reopen, relationship deletion and migration tests. iOS runtime, UI and broader historical upgrades remain pending.
 
-## Active Development — Anitabi selective import and cross-work plans
+## Active Development — External Apple Maps place links
+
+Implemented: open Apple Maps from Add Spot, copy a place/pin link there and paste it into SeichiTabi. Import coordinates/name/address into editable draft fields, then explicitly save. In-app search and pin selection are removed from the add flow; existing map previews and stored data remain. Links without precise coordinates require manual entry; map viewport centers and routes are not imported.
+
+The Maps button now uses the native maps URL scheme. Optional local photos can be selected, replaced and removed in add/edit forms; SwiftData manages the external binary storage and existing remote images remain as fallback.
+
+Verification: generic iOS Simulator-target build passed; host checks passed 72 test functions across 18 suites, including image encoding, save/retry, photo removal, prior-schema migration and reopen/deletion. Coverage includes modern and legacy place links, short-link expansion, invalid coordinates, external redirects and bounded redirect loops. A public real Apple Maps short link returned HTTP 301 with name/address/coordinate parameters as documented. Simulator/device copy-paste and app switching remain developer-owned and unverified.
+
+Developer checklist: share a named place and a manually dropped pin from Apple Maps; paste/import, edit and save, cancel without writing, and reopen. Test short-link networking failure, missing address/coordinate and route/view-only rejection. Confirm existing plan/spot maps and old data remain available. Verify native Maps opens, choose/cancel/replace/remove a photo (including an iCloud-only photo), cancel the editor, save and relaunch; verify existing photo-less stores upgrade on iOS.
+
+## Previous milestone — Map spot selection
+
+Implemented: search for places using MapKit, choose a result or tap the map to adjust coordinates, and return the selection to the existing spot editor before saving. Manual coordinate input remains available. Manual pins reverse-geocode address candidates for explicit selection, with retry and skip; stale address state is cleared. Search failures and empty results are distinct, and service diagnostics log error identifiers only. Developer logs showed MKErrorDomain code 4 (placemarkNotFound); this is now normalized to an empty result rather than generic lookup failure. Why the tested coordinates return no place remains unconfirmed. Optional spot notes are editable and persisted. Anitabi import entry points are temporarily hidden; previously imported data and source attribution are retained.
+
+Verification: generic iOS Simulator-target build passed. `python3 scripts/test_host.py` passed 62 test functions across 16 suites, including candidate selection/deduplication, stale/cancelled lookups, retry, search failure/empty states, address draft rules, note save/retry, pre-note store migration, log preservation, reopen and deletion. UI interactions, MapKit search results and iOS upgrades are pending developer testing; no Simulator-dependent tests were run.
+
+Developer checklist: search, choose and adjust a place; inspect search error logs in subsystem SeichiTabi/category MapLocation, select/skip an address, retry failed lookups and rapidly move the pin; manually pin a location; cancel and confirm; save/edit a note and relaunch; check empty/error results, dark mode, large text and iPad; verify existing imported spots and logs survive an upgrade. KML import remains planned.
+
+## Previous milestone — Anitabi work search and detail imports
+
+Implemented: Bangumi title search with per-result Anitabi availability checks and retry, ID lookup, work selection and detail endpoint imports. Detail rows without valid coordinates are skipped; count discrepancies are reported. Optional image attribution fields use inferred migration. Host tests cover details, selection, search paging and migration; generic iOS Simulator-target build passes. Live API and iOS migration/UI acceptance remain developer-run. The live endpoint previously returned detail rows without coordinates, so successful import remains unverified.
+
+This import UI is now disabled pending a reliable source of spot coordinates. The prior implementation and data are preserved.
+
+## Previous milestone — Anitabi selective import and cross-work plans
 
 Objective: select Anitabi spots to create a plan or append to an existing plan, skip known sources and permit multiple works per trip. Implementation complete; final automated results and developer acceptance are tracked below.
 
@@ -28,7 +52,7 @@ Objective: select Anitabi spots to create a plan or append to an existing plan, 
 
 Verification: generic iOS Simulator-target app build passed on Xcode 27.0. `python3 scripts/test_host.py` passed 46 test functions across ten suites on macOS, including parameterized cases for completed/ongoing targets and immediate/later retries. Tests cover partial selection, source mapping and batch/target deduplication, per-plan independence, renamed/legacy spots, target deletion (including another context), provenance reopening and additive-source migration followed by import/logging/deletion. The fixture snapshots the preceding committed schema; historical migration fixtures remain intact. No remaining automated failures. No Simulator UI or iOS upgrade checks were run by the agent; these remain developer acceptance work.
 
-Developer acceptance: create from a subset using edited metadata; append another work from pending/ongoing/History plans; verify all-existing/zero-selection states, duplicate hints, cancel, repeated import, rename-then-reimport, save/retry and restart. Check source titles, nil-source legacy warning, large text, dark appearance and iPad. Next: collect these results and separately revisit plan metadata editing and network/API error coverage. Search, links, shared anime entities and external synchronization remain deferred.
+Developer acceptance: create from a subset using edited metadata; append another work from pending/ongoing/History plans; verify all-existing/zero-selection states, duplicate hints, cancel, repeated import, rename-then-reimport, save/retry and restart. Check source titles, nil-source legacy warning, large text, dark appearance and iPad. Next: collect these results and separately revisit plan metadata editing and network/API error coverage. Links, shared anime entities and external synchronization remain deferred.
 
 ## Previous milestone — Local data reliability
 

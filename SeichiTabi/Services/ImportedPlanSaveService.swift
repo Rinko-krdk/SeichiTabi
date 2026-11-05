@@ -83,9 +83,12 @@ struct ImportedPlanSaveService {
     }
 
     private func copySpot(_ spot: PilgrimageSpot) -> PilgrimageSpot {
-        PilgrimageSpot(name: spot.name, address: spot.address, latitude: spot.latitude,
+        let copy = PilgrimageSpot(name: spot.name, address: spot.address, latitude: spot.latitude,
             longitude: spot.longitude, imageURL: spot.imageURL,
             anitabiBangumiID: spot.anitabiBangumiID, anitabiPointID: spot.anitabiPointID,
             sourceAnimeTitle: spot.sourceAnimeTitle)
+        copy.anitabiOrigin = spot.anitabiOrigin
+        copy.anitabiOriginURL = spot.anitabiOriginURL
+        return copy
     }
 }

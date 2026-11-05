@@ -18,6 +18,9 @@ struct EditSpotView: View {
     
     @State private var name: String
     @State private var address: String
+    @State private var note: String
+    @State private var photoData: Data?
+    @State private var isLoadingPhoto = false
     @State private var isFavorite: Bool
     @State private var isVisited: Bool
     @State private var latitude: String
@@ -29,6 +32,8 @@ struct EditSpotView: View {
         self.spot = spot
         _name = State(initialValue: spot.name)
         _address = State(initialValue: spot.address)
+        _note = State(initialValue: spot.note ?? "")
+        _photoData = State(initialValue: spot.photoData)
         _isFavorite = State(initialValue: spot.isFavorite)
         _isVisited = State(initialValue: spot.isVisited)
         _latitude = State(initialValue: SpotCoordinate.text(for: spot.latitude))
@@ -46,7 +51,7 @@ struct EditSpotView: View {
     private func save() {
         guard let coordinate, canSave else { return }
         let draft = SpotDraft(name: name, address: address, coordinate: coordinate,
-                              isFavorite: isFavorite, isVisited: isVisited)
+                              isFavorite: isFavorite, isVisited: isVisited, note: note.isEmpty ? nil : note, photoData: photoData)
         do {
             try SpotSaveService().update(spot, with: draft, in: modelContext)
             dismiss()
@@ -60,6 +65,7 @@ struct EditSpotView: View {
             Section("Spot") {
                 TextField("Name", text: $name)
                 TextField("Address", text: $address)
+                TextField("Note", text: $note, axis: .vertical)
                 Button {
                     isFavorite.toggle()
                 } label: {
@@ -78,10 +84,11 @@ struct EditSpotView: View {
             if let title = spot.sourceAnimeTitle, !title.isEmpty {
                 Section("Source Work") { Text(title) }
             }
+            SpotPhotoPicker(photoData: $photoData, isLoading: $isLoadingPhoto)
             CoordinateFields(latitude: $latitude, longitude: $longitude)
             Section {
                 Button("Save", action: save)
-                    .disabled(!canSave)
+                    .disabled(!canSave || isLoadingPhoto)
             }
             VisitLogsSection(spot: spot)
 

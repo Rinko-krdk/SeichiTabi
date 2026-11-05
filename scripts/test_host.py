@@ -22,12 +22,13 @@ def main():
         "Services/ImportedPlanSaveService.swift", "Utilities/SpotCoordinate.swift",
         "Repositories/PilgrimageImportRepository.swift", "RemoteModels/AnitabiBangumiResponse.swift",
         "ViewModels/ImportPlanViewModel.swift", "Services/AnitabiAPIService.swift",
+        "ViewModels/SpotMapPickerViewModel.swift", "Services/MapLocationService.swift", "Services/AppleMapsLinkService.swift", "Services/SpotPhotoEncoding.swift",
     ]
     tests = [
         "OngoingTests.swift", "OngoingMigrationTests.swift",
         "PlanMapLayoutTests.swift", "VisitLogTests.swift", "VisitLogMigrationTests.swift",
         "PersistenceIntegrityTests.swift", "CoordinateImportTests.swift", "DeletionMigrationTests.swift",
-        "AnitabiImportTests.swift", "ImportSourceMigrationTests.swift",
+        "AnitabiImportTests.swift", "ImportSourceMigrationTests.swift", "AnitabiDetailsTests.swift", "AttributionMigrationTests.swift", "SpotNoteMigrationTests.swift", "SpotMapPickerTests.swift", "AppleMapsLinkTests.swift", "SpotPhotoTests.swift",
     ]
     with tempfile.TemporaryDirectory(prefix="SeichiTabiHostChecks-") as directory:
         workspace = Path(directory)

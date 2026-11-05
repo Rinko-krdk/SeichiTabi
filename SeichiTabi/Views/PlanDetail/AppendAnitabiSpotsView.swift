@@ -36,7 +36,7 @@ struct AppendAnitabiSpotsView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
             .operationError("Couldn't Import Spots", message: $saveError)
-            .onDisappear { viewModel.cancelImport() }
+            .onDisappear { viewModel.cancelAll() }
         }
     }
 

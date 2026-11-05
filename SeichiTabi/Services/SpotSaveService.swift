@@ -7,6 +7,8 @@ struct SpotDraft {
     var coordinate: SpotCoordinate
     var isFavorite: Bool
     var isVisited: Bool
+    var note: String? = nil
+    var photoData: Data? = nil
 }
 
 enum SpotSaveError: LocalizedError {
@@ -25,6 +27,8 @@ struct SpotSaveService {
         let spot = PilgrimageSpot(name: draft.name, address: draft.address,
                                   latitude: draft.coordinate.latitude, longitude: draft.coordinate.longitude,
                                   isFavorite: draft.isFavorite, isVisited: draft.isVisited)
+        spot.note = draft.note
+        spot.photoData = draft.photoData
         context.insert(spot)
         plan.spots.append(spot)
         do { try persist(context) } catch {
@@ -38,7 +42,7 @@ struct SpotSaveService {
         try validate(draft)
         let original = SpotDraft(name: spot.name, address: spot.address,
                                  coordinate: SpotCoordinate(latitude: spot.latitude, longitude: spot.longitude),
-                                 isFavorite: spot.isFavorite, isVisited: spot.isVisited)
+                                 isFavorite: spot.isFavorite, isVisited: spot.isVisited, note: spot.note, photoData: spot.photoData)
         apply(draft, to: spot)
         do { try persist(context) } catch {
             apply(original, to: spot)
@@ -52,8 +56,10 @@ struct SpotSaveService {
     }
 
     private func apply(_ draft: SpotDraft, to spot: PilgrimageSpot) {
+        spot.photoData = draft.photoData
         spot.name = draft.name
         spot.address = draft.address
+        spot.note = draft.note
         spot.latitude = draft.coordinate.latitude
         spot.longitude = draft.coordinate.longitude
         spot.isFavorite = draft.isFavorite

@@ -45,6 +45,12 @@ struct UnifiedSpotCard: View {
                 }
             }
 
+            if spot.photoData == nil, spot.imageURL != nil, let origin = spot.anitabiOrigin, !origin.isEmpty {
+                if let value = spot.anitabiOriginURL, let url = URL(string: value), ["https", "http"].contains(url.scheme?.lowercased() ?? "") {
+                    Link("Source: \(origin)", destination: url).font(.caption)
+                } else { Text("Source: \(origin)").font(.caption) }
+            }
+
             Divider()
                 .opacity(0.5)
 
@@ -102,7 +108,9 @@ struct UnifiedSpotCard: View {
                 .frame(width: 120, height: 80)
 
             
-            if let imageURLString = spot.imageURL,
+            if let data = spot.photoData, let image = UIImage(data: data) {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else if let imageURLString = spot.imageURL,
                let url = URL(string: imageURLString) {
 
                 AsyncImage(url: url) { phase in

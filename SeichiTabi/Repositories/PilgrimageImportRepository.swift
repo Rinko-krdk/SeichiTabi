@@ -49,10 +49,13 @@ final class PilgrimageImportRepository {
             guard point.geo.count >= 2,
                   SpotCoordinate(latitude: point.geo[0], longitude: point.geo[1]).isValid,
                   let source = AnitabiSourceKey(bangumiID: response.id, pointID: point.id) else { return nil }
-            return PilgrimageSpot(name: point.cn ?? point.name, address: response.city ?? "",
+            let spot = PilgrimageSpot(name: point.cn ?? point.name, address: response.city ?? "",
                 latitude: point.geo[0], longitude: point.geo[1], imageURL: point.image,
                 anitabiBangumiID: source.bangumiID, anitabiPointID: source.pointID,
                 sourceAnimeTitle: response.cn ?? response.title)
+            spot.anitabiOrigin = point.origin
+            spot.anitabiOriginURL = point.originURL
+            return spot
         }
     }
 }
