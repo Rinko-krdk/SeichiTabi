@@ -1,6 +1,6 @@
 # SeichiTabi 1.0 roadmap
 
-This is maintained project state, not a session journal. Status is based on source plus explicitly recorded checks. Update only when meaningful status, blockers or acceptance evidence changes.
+This is maintained project state, not a session journal. Status is based on source plus explicitly recorded checks. Update only when meaningful status, blockers or acceptance evidence changes. Current expected behavior is being documented incrementally in [specs](../specs/README.md); proposed and active behavior changes belong in [changes](../changes/README.md). Historical milestones below are not a complete or necessarily current behavior specification.
 
 ## Completed and verified
 
@@ -69,11 +69,11 @@ Developer checklist: run `VisitLogMigrationTests` using the README's iOS unit-te
 
 ## Previous milestone — Plan metadata editing and reliable saves
 
-Implemented: Plan Detail shows the trip date and opens an Edit Plan sheet for pending, ongoing and completed plans. Create/edit forms share draft fields; name/destination are trimmed and required, past dates are accepted, and notes preserve whitespace and can be cleared. PlanSaveService explicitly saves before dismissing, retains form inputs on failure, removes only a failed creation or restores only the edited fields, and rejects unavailable targets. Status, cover, spots, photos, sources and logs are preserved; no schema changes.
+Implemented: plan creation and metadata editing with explicit saving and targeted failure recovery. The [behavior specification](../specs/plan-editing.md) now holds field rules, preservation guarantees and acceptance scenarios; the [architecture](ARCHITECTURE.md#manual-planning) describes the data flow. This milestone retains historical verification evidence.
 
 Verification: generic iOS Simulator-target build passed; `python3 scripts/test_host.py` passed 76 test functions across 18 suites on macOS, including the cross-context deletion regression. No remaining automated failures; no Simulator-dependent tests were run. Tests cover disk reopening, three plan states, invalid fields, immediate/later retry, unrelated edits, associated data and deletion. Developer reported this feature accepted with no issues on 2026-11-05. The tested device/runtime and individual checklist results were not specified; this does not establish broader migration or layout coverage.
 
-Developer checklist: create and cancel; edit all three statuses; Cancel/swipe and reopen; clear notes; save and relaunch; confirm date sorting and History search reflect edits; check large text, dark appearance and iPad. Check visible save-error feedback/retry where feasible. Feature acceptance was reported by the developer; the checklist remains a reference for regression checks.
+Regression checklist: see the [specification](../specs/plan-editing.md#开发者回归清单与限制). Feature acceptance was reported by the developer; detailed per-scenario device coverage was not recorded. Documentation baselining does not constitute a new test run.
 
 ## Previous milestone — External Apple Maps place links
 

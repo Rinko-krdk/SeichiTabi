@@ -10,9 +10,9 @@ Ongoing now has a scrollable Ready page, persistent pending/ongoing/completed pl
 
 Apple Maps link import and optional notes are implemented; copy/paste and app switching remain developer-run. In-app map search/pin entry is no longer exposed; existing map previews remain. Anitabi import is temporarily unavailable in the UI because live responses have omitted spot coordinates. Existing imported spots, images, source metadata and visit logs remain available. The creation form uses “Plan Name”; the stored field remains animeTitle for compatibility.
 
-See [ROADMAP](docs/ROADMAP.md) for status and acceptance criteria, [ARCHITECTURE](docs/ARCHITECTURE.md) for data flow, and [AGENTS](AGENTS.md) for project instructions.
+See [ROADMAP](docs/ROADMAP.md) for status and acceptance criteria, [ARCHITECTURE](docs/ARCHITECTURE.md) for data flow, and [AGENTS](AGENTS.md) for project instructions. The lightweight [SDD guide](specs/README.md) indexes current behavior specifications; [changes](changes/README.md) explains proposals, implementation and acceptance.
 
-Plan creation explicitly saves before dismissing. Plan Detail shows the trip date and an Edit Plan sheet for name, destination, date and notes in every plan status. Forms keep temporary drafts; cancellation does not write, and save failures preserve inputs for retry. Editing retains status, spots and visit logs. The developer reported this feature accepted with no issues on 2026-11-05; detailed device/layout coverage was not specified.
+Plan creation and metadata editing are documented in the [behavior specification](specs/plan-editing.md). The [roadmap milestone](docs/ROADMAP.md#previous-milestone--plan-metadata-editing-and-reliable-saves) retains historical verification and developer acceptance limits.
 
 The **Settings** tab includes an **Appearance** section with System, Light and Dark options. Changes apply across the app and are saved automatically; System is the default. Interactive appearance and relaunch checks remain developer-run.
 
@@ -65,6 +65,9 @@ Remove `-only-testing:SeichiTabiTests` to include UI tests. Business tests cover
 AGENTS.md
 docs/ARCHITECTURE.md
 docs/ROADMAP.md
+specs/README.md
+specs/plan-editing.md
+changes/README.md
 SeichiTabi/
   App/ Models/ Views/ ViewModels/ Services/
   Repositories/ RemoteModels/ Components/ Utilities/ PreviewContent/

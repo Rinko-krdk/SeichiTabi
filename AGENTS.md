@@ -51,6 +51,11 @@ Preserve pre-existing changes, including staged content. Do not commit, push, ch
 - README: setup, commands and project entry points.
 - ARCHITECTURE: actual architecture and significant decisions; label proposals.
 - ROADMAP: meaningful progress, acceptance criteria, blockers and next steps. Separate implemented from verified.
+- Follow the lightweight [SDD guide](specs/README.md): read applicable current behavior specs, active changes, architecture and roadmap before substantial work. Coverage is incremental; consult existing documents for modules without a spec.
+- `specs/` holds confirmed expected behavior; `changes/` holds proposed/active deltas using the [change workflow and template](changes/README.md). Source and tests establish implementation evidence. Surface conflicts rather than silently treating any one document or code as product approval.
+- Choose full, lightweight or direct work using the [change classification and SDD lifecycle](changes/README.md#何时使用-sdd). Do not generate specs, proposals or placeholder directories for every edit. An approved active change is a delta to the current spec; read both, surface conflicts and return requirement problems to Specify rather than rewriting expectations to match code.
+- Verify implementation against acceptance criteria, report unexecuted checks and keep incomplete work awaiting acceptance. Sync specs to final accepted behavior and archive only with explicit authorization (including authorization already given); preserve enduring design decisions in docs. See the change workflow for completion conditions.
+- When available, use spec-development for requirements/plan quality, feature-development for implementation and change-review for a separate implementation review; these responsibilities do not require copying Skill procedures into project documents. Check installed Skills before use; the repository workflow also works without them.
 - Use global `$daily-starter` and `$wrap-up` when requested; do not duplicate their procedures here.
-- Lifecycle: Daily Starter → task selection → planning → implementation → verification → human review → Wrap-up → authorized commit/push.
+- Session flow: optional Daily Starter → task selection → proportionate SDD lifecycle → optional Wrap-up → separately authorized commit/push. Session boundaries do not automatically advance a change's approval or acceptance status.
 - Do not create or maintain a repository development journal. Git records committed changes; personal session notes belong in Obsidian and are copied manually.
