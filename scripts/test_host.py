@@ -20,7 +20,8 @@ def main():
         "Models/VisitLog.swift", "Models/PlanStatus.swift", "Models/AnitabiSourceKey.swift", "Models/AnitabiSpotCandidate.swift",
         "ViewModels/OngoingViewModel.swift", "ViewModels/PilgrimageCameraViewModel.swift", "Services/PlanStatusSaveService.swift",
         "Services/VisitLogSaveService.swift", "Services/PilgrimageStore.swift", "Services/PlanSaveService.swift", "Utilities/PlanMapLayout.swift",
-        "Services/PilgrimageDeleteService.swift", "Services/SpotSaveService.swift",
+        "Utilities/EditorAutosave.swift",
+        "Services/PilgrimageDeleteService.swift", "Services/SpotSaveService.swift", "Services/FieldUpdate.swift",
         "Services/ImportedPlanSaveService.swift", "Services/BackupService.swift", "Utilities/SpotCoordinate.swift", "Utilities/CameraControls.swift",
         "Repositories/PilgrimageImportRepository.swift", "RemoteModels/AnitabiBangumiResponse.swift",
         "ViewModels/ImportPlanViewModel.swift", "ViewModels/AnitabiSpotPickerViewModel.swift", "Services/AnitabiAPIService.swift",
@@ -30,7 +31,7 @@ def main():
         "RoutePlanningTests.swift",
         "OngoingTests.swift", "OngoingMigrationTests.swift", "BackupTests.swift", "VisitDataCleanupTests.swift",
         "PlanMapLayoutTests.swift", "VisitLogTests.swift", "VisitLogMigrationTests.swift",
-        "PersistenceIntegrityTests.swift", "CoordinateImportTests.swift", "DeletionMigrationTests.swift",
+        "PersistenceIntegrityTests.swift", "EditorAutosaveTests.swift", "CoordinateImportTests.swift", "DeletionMigrationTests.swift",
         "AnitabiImportTests.swift", "ImportSourceMigrationTests.swift", "AnitabiDetailsTests.swift", "AttributionMigrationTests.swift", "SpotNoteMigrationTests.swift", "SpotMapPickerTests.swift", "AppleMapsLinkTests.swift", "SpotPhotoTests.swift",
     ]
     with tempfile.TemporaryDirectory(prefix="SeichiTabiHostChecks-") as directory:

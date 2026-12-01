@@ -26,6 +26,7 @@ For acceptance, a user can build and revise a single-day itinerary, see where re
 
 ## Implemented but requiring verification
 
+- [Edit Plan and Edit Spot autosave](../changes/editor-autosave.md): per-field editing, paired coordinate saves and close-time recovery are implemented. The macOS host run passed 122 tests across 22 suites, and the generic iOS build and test-target compilation passed. Keyboard focus, close gestures and photo interactions remain developer acceptance work.
 - [Spot and check-in simplification](../changes/spot-check-in-simplification.md): generic iOS build-for-testing passed. The macOS host run passed 116 tests across 21 suites, including cleanup and retry on a saved old store, direct pre-VisitLog upgrade, v1 restore, v2 backup round-trip, duplicate check-in prevention and reopening. iOS store upgrade, check-in, error presentation and restore UI remain developer acceptance work.
 - Settings tab with a persisted System/Light/Dark appearance preference, applied at the shared app root. Generic iOS Simulator-target build passed without launching Simulator; switching between all options, following device appearance, sheet presentation, relaunch retention and large-text/iPad layouts remain developer-run.
 - Plan creation/deletion and completion/reopening; spot creation/editing/deletion; favorites and visited flags.

@@ -15,7 +15,12 @@ struct SpotPhotoPicker: View {
                 Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 220)
                     .accessibilityLabel("Selected \(title.lowercased())")
             }
-            PhotosPicker(selection: $selectedItem, matching: .images) {
+            PhotosPicker(selection: Binding(get: { selectedItem }, set: { item in
+                guard selectedItem != item else { return }
+                loadID = UUID()
+                isLoading = item != nil
+                selectedItem = item
+            }), matching: .images) {
                 Label(photoData == nil ? "Choose Photo" : "Replace Photo", systemImage: "photo.on.rectangle")
             }
             if isLoading { ProgressView("Loading photo…") }
@@ -26,7 +31,8 @@ struct SpotPhotoPicker: View {
             }
             if let errorMessage { Text(errorMessage).font(.footnote).foregroundStyle(.secondary) }
         }
-        .task(id: selectedItem) {
+        .task(id: selectedItem) { [selectedItem] in
+            guard !Task.isCancelled else { return }
             let token = UUID(); loadID = token
             guard let selectedItem else { isLoading = false; return }
             isLoading = true; errorMessage = nil

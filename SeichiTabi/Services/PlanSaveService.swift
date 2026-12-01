@@ -34,6 +34,13 @@ enum PlanSaveError: LocalizedError {
     }
 }
 
+enum PlanEdit {
+    case name(String)
+    case destination(String)
+    case date(Date)
+    case note(String)
+}
+
 @MainActor
 struct PlanSaveService {
     private let persist: (ModelContext) throws -> Void
@@ -54,13 +61,7 @@ struct PlanSaveService {
 
     func update(_ plan: PilgrimagePlan, with draft: PlanDraft, in context: ModelContext) throws {
         guard draft.isValid else { throw PlanSaveError.invalidFields }
-        guard plan.modelContext === context, !plan.isDeleted else { throw PlanSaveError.targetUnavailable }
-        if !context.insertedModelsArray.contains(where: { $0 === plan }) {
-            let id = plan.id
-            var query = FetchDescriptor<PilgrimagePlan>(predicate: #Predicate { $0.id == id })
-            query.includePendingChanges = false
-            guard try context.fetchCount(query) > 0 else { throw PlanSaveError.targetUnavailable }
-        }
+        try requireAvailable(plan, in: context)
         let original = (plan.animeTitle, plan.destination, plan.date, plan.note)
         plan.animeTitle = draft.trimmedName
         plan.destination = draft.trimmedDestination
@@ -69,6 +70,35 @@ struct PlanSaveService {
         do { try persist(context) } catch {
             (plan.animeTitle, plan.destination, plan.date, plan.note) = original
             throw error
+        }
+    }
+
+    func update(_ plan: PilgrimagePlan, change: PlanEdit, in context: ModelContext) throws {
+        try requireAvailable(plan, in: context)
+        switch change {
+        case .name(let name):
+            let value = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !value.isEmpty else { throw PlanSaveError.invalidFields }
+            try saveField(on: plan, at: \.animeTitle, value: value, in: context, persist: persist)
+        case .destination(let destination):
+            let value = destination.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !value.isEmpty else { throw PlanSaveError.invalidFields }
+            try saveField(on: plan, at: \.destination, value: value, in: context, persist: persist)
+        case .date(let date):
+            try saveField(on: plan, at: \.date, value: date, in: context, persist: persist)
+        case .note(let note):
+            guard note != (plan.note ?? "") else { return }
+            try saveField(on: plan, at: \.note, value: note, in: context, persist: persist)
+        }
+    }
+
+    private func requireAvailable(_ plan: PilgrimagePlan, in context: ModelContext) throws {
+        guard plan.modelContext === context, !plan.isDeleted else { throw PlanSaveError.targetUnavailable }
+        if !context.insertedModelsArray.contains(where: { $0 === plan }) {
+            let id = plan.id
+            var query = FetchDescriptor<PilgrimagePlan>(predicate: #Predicate { $0.id == id })
+            query.includePendingChanges = false
+            guard try context.fetchCount(query) > 0 else { throw PlanSaveError.targetUnavailable }
         }
     }
 }

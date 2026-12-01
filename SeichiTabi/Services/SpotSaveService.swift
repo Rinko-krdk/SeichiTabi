@@ -14,15 +14,26 @@ struct SpotDraft {
 enum SpotSaveError: LocalizedError, Equatable {
     case invalidFields
     case targetUnavailable
+    case spotUnavailable
     case duplicateSource
 
     var errorDescription: String? {
         switch self {
         case .invalidFields: return "Enter a name and valid latitude (−90…90) and longitude (−180…180)."
         case .targetUnavailable: return "This plan is no longer available."
+        case .spotUnavailable: return "This spot is no longer available. Close the editor and try again."
         case .duplicateSource: return "This Anitabi spot is already in this plan."
         }
     }
+}
+
+enum SpotEdit {
+    case name(String)
+    case address(String)
+    case coordinate(SpotCoordinate)
+    case favorite(Bool)
+    case visited(Bool)
+    case photo(Data?)
 }
 
 @MainActor
@@ -69,6 +80,50 @@ struct SpotSaveService {
         apply(draft, to: spot)
         do { try persist(context) } catch {
             apply(original, to: spot)
+            throw error
+        }
+    }
+
+    func update(_ spot: PilgrimageSpot, change: SpotEdit, in context: ModelContext) throws {
+        try requireAvailable(spot, in: context)
+        switch change {
+        case .name(let name):
+            guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw SpotSaveError.invalidFields
+            }
+            try saveField(on: spot, at: \.name, value: name, in: context, persist: persist)
+        case .address(let address):
+            try saveField(on: spot, at: \.address, value: address, in: context, persist: persist)
+        case .coordinate(let coordinate):
+            try saveCoordinate(coordinate, for: spot, in: context)
+        case .favorite(let isFavorite):
+            try saveField(on: spot, at: \.isFavorite, value: isFavorite, in: context, persist: persist)
+        case .visited(let isVisited):
+            try saveField(on: spot, at: \.isVisited, value: isVisited, in: context, persist: persist)
+        case .photo(let data):
+            try saveField(on: spot, at: \.photoData, value: data, in: context, persist: persist)
+        }
+    }
+
+    private func requireAvailable(_ spot: PilgrimageSpot, in context: ModelContext) throws {
+        guard spot.modelContext === context, !spot.isDeleted else { throw SpotSaveError.spotUnavailable }
+        if !context.insertedModelsArray.contains(where: { $0 === spot }) {
+            let id = spot.persistentModelID
+            var query = FetchDescriptor<PilgrimageSpot>(predicate: #Predicate { $0.persistentModelID == id })
+            query.includePendingChanges = false
+            guard try context.fetchCount(query) > 0 else { throw SpotSaveError.spotUnavailable }
+        }
+    }
+
+    private func saveCoordinate(_ coordinate: SpotCoordinate, for spot: PilgrimageSpot, in context: ModelContext) throws {
+        guard coordinate.isValid else { throw SpotSaveError.invalidFields }
+        let original = SpotCoordinate(latitude: spot.latitude, longitude: spot.longitude)
+        guard coordinate != original else { return }
+        (spot.latitude, spot.longitude) = (coordinate.latitude, coordinate.longitude)
+        do {
+            try persist(context)
+        } catch {
+            (spot.latitude, spot.longitude) = (original.latitude, original.longitude)
             throw error
         }
     }

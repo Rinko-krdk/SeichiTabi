@@ -55,6 +55,42 @@ struct PersistenceIntegrityTests {
         #expect(try afterDeletion.fetchCount(FetchDescriptor<VisitLog>()) == 0)
     }
 
+    @Test func planFieldEditsValidateIndependentlyAndPreserveOtherValues() throws {
+        let store = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = ModelContext(store)
+        context.autosaveEnabled = false
+        let plan = plan("Original", logs: 1)
+        plan.note = nil
+        plan.destination = " "
+        context.insert(plan)
+        try context.save()
+        var saves = 0
+        let service = PlanSaveService(persist: { context in
+            saves += 1
+            try context.save()
+        })
+        try service.update(plan, change: .name("  New title "), in: context)
+        try service.update(plan, change: .name("New title"), in: context)
+        try service.update(plan, change: .note(""), in: context)
+        #expect(saves == 1)
+        #expect(plan.note == nil)
+        #expect(throws: PlanSaveError.invalidFields) {
+            try service.update(plan, change: .destination("\n"), in: context)
+        }
+
+        plan.date = .distantPast
+        let failing = PlanSaveService(persist: { _ in throw Failure.simulated })
+        #expect(throws: Failure.simulated) {
+            try failing.update(plan, change: .note(" draft "), in: context)
+        }
+        #expect(plan.note == nil && plan.date == .distantPast)
+        try service.update(plan, change: .note(" draft "), in: context)
+        try service.update(plan, change: .note(""), in: context)
+        let read = try #require(ModelContext(store).fetch(FetchDescriptor<PilgrimagePlan>()).first)
+        #expect(read.animeTitle == "New title" && read.destination == " ")
+        #expect(read.date == .distantPast && read.note == "" && read.spots.first?.visitLogs.count == 1)
+    }
+
     @Test(arguments: [false, true])
     func planSaveFailureRestoresOnlyTargetAndRetryDoesNotDuplicate(saveBeforeRetry: Bool) throws {
         let store = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
@@ -97,6 +133,9 @@ struct PersistenceIntegrityTests {
         try PilgrimageDeleteService().delete(removed, in: remover)
         #expect(throws: PlanSaveError.targetUnavailable) {
             try PlanSaveService().update(target, with: PlanDraft(name: "Changed", destination: "Kyoto"), in: editor)
+        }
+        #expect(throws: PlanSaveError.targetUnavailable) {
+            try PlanSaveService().update(target, change: .name("Changed"), in: editor)
         }
         #expect(target.animeTitle == "Original" && !editor.hasChanges)
         let reader = ModelContext(try ModelContainer(for: schema, configurations: ModelConfiguration(url: url)))
@@ -254,6 +293,74 @@ struct PersistenceIntegrityTests {
         let afterRetry = ModelContext(store)
         #expect(try afterRetry.fetchCount(FetchDescriptor<PilgrimageSpot>()) == 3)
         #expect(try afterRetry.fetch(FetchDescriptor<PilgrimageSpot>()).filter { $0.name == "Corrected" && $0.latitude == -35 }.count == 2)
+    }
+
+    @Test func spotFieldEditsSaveIndependentlyAndCoordinatePairRecoversTogether() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "SpotEdits.store")
+        let store = try ModelContainer(for: schema, configurations: ModelConfiguration(url: url))
+        let context = ModelContext(store)
+        context.autosaveEnabled = false
+        let plan = plan("Target", logs: 1)
+        let spot = try #require(plan.spots.first)
+        spot.latitude = 100
+        spot.photoData = Data([1, 2])
+        spot.imageURL = "https://example.com/photo.jpg"
+        context.insert(plan)
+        try context.save()
+
+        let service = SpotSaveService()
+        try service.update(spot, change: .favorite(true), in: context)
+        try service.update(spot, change: .visited(false), in: context)
+        try service.update(spot, change: .photo(nil), in: context)
+        #expect(throws: SpotSaveError.invalidFields) {
+            try service.update(spot, change: .coordinate(.init(latitude: 35, longitude: 181)), in: context)
+        }
+        #expect(spot.latitude == 100 && spot.longitude == 139.7 && spot.isFavorite)
+        let corrected = SpotCoordinate(latitude: -35, longitude: 180)
+        let failing = SpotSaveService(persist: { context in
+            #expect(spot.latitude == -35 && spot.longitude == 180)
+            context.processPendingChanges()
+            throw Failure.simulated
+        })
+        #expect(throws: Failure.simulated) {
+            try failing.update(spot, change: .coordinate(corrected), in: context)
+        }
+        #expect(spot.latitude == 100 && spot.longitude == 139.7)
+        try context.save()
+        let oldSpot = try #require(ModelContext(store).fetch(FetchDescriptor<PilgrimageSpot>()).first)
+        #expect(oldSpot.latitude == 100 && oldSpot.longitude == 139.7)
+        try service.update(spot, change: .coordinate(corrected), in: context)
+        let reopened = try ModelContainer(for: schema, configurations: ModelConfiguration(url: url))
+        let reloaded = try #require(ModelContext(reopened).fetch(FetchDescriptor<PilgrimageSpot>()).first)
+        #expect(reloaded.latitude == -35 && reloaded.longitude == 180 && reloaded.isFavorite)
+        #expect(!reloaded.isVisited && reloaded.visitLogs.count == 1)
+        #expect(reloaded.photoData == nil && reloaded.imageURL == "https://example.com/photo.jpg")
+    }
+
+    @Test func spotFieldEditRejectsDeletionInAnotherContext() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "DeletedSpot.store")
+        let store = try ModelContainer(for: schema, configurations: ModelConfiguration(url: url))
+        let context = ModelContext(store)
+        let plan = plan("Target", logs: 1)
+        let spot = try #require(plan.spots.first)
+        context.insert(plan)
+        try context.save()
+        let remover = ModelContext(store)
+        let removalPlan = try #require(remover.fetch(FetchDescriptor<PilgrimagePlan>()).first)
+        let removalSpot = try #require(removalPlan.spots.first)
+        try PilgrimageDeleteService().delete(removalSpot, from: removalPlan, in: remover)
+
+        #expect(throws: SpotSaveError.spotUnavailable) {
+            try SpotSaveService().update(spot, change: .favorite(true), in: context)
+        }
+        #expect(!context.hasChanges)
+        #expect(try ModelContext(store).fetchCount(FetchDescriptor<PilgrimageSpot>()) == 0)
     }
 
     @Test func invalidSpotDraftCannotMutateModels() throws {

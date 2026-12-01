@@ -9,12 +9,15 @@ import SwiftUI
 import SwiftData
 
 struct EditSpotView: View {
+    private enum Field: CaseIterable { case name, address, coordinate, favorite, visited, photo }
     
     let spot: PilgrimageSpot
     
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
-    @State private var saveError: String?
+    @State private var autosave = EditorAutosave<Field>()
+    @State private var confirmsDiscard = false
+    @State private var stagedPhotoDuringConfirmation = false
     
     @State private var name: String
     @State private var address: String
@@ -38,33 +41,29 @@ struct EditSpotView: View {
         _longitude = State(initialValue: SpotCoordinate.text(for: spot.longitude))
     }
     
-    private var canSave: Bool {
-        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && coordinate != nil
+    private var hasValidName: Bool {
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
     
     private var coordinate: SpotCoordinate? {
         SpotCoordinate.from(latitude: latitude, longitude: longitude)
     }
 
-    private func save() {
-        guard let coordinate, canSave else { return }
-        let draft = SpotDraft(name: name, address: address, coordinate: coordinate,
-                              isFavorite: isFavorite, isVisited: isVisited, photoData: photoData)
-        do {
-            try SpotSaveService().update(spot, with: draft, in: modelContext)
-            dismiss()
-        } catch {
-            saveError = "Your spot couldn't be saved. Your entries are still here. Please try again.\n\(error.localizedDescription)"
-        }
-    }
-
     var body: some View {
         Form {
             Section("Spot") {
-                TextField("Name", text: $name)
-                TextField("Address", text: $address)
+                TextField("Name", text: tracking($name) { value in
+                    stage(.name, timing: .afterTyping, change: hasValidName ? .name(value) : nil)
+                })
+                if !hasValidName {
+                    Text("Spot name is required.").font(.caption).foregroundStyle(.red)
+                }
+                TextField("Address", text: tracking($address) {
+                    stage(.address, timing: .afterTyping, change: .address($0))
+                })
                 Button {
                     isFavorite.toggle()
+                    stage(.favorite, timing: .immediate, change: .favorite(isFavorite))
                 } label: {
                     HStack {
                         Text("Favorite")
@@ -76,19 +75,21 @@ struct EditSpotView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                Toggle("Visited", isOn: $isVisited)
+                Toggle("Visited", isOn: tracking($isVisited) {
+                    stage(.visited, timing: .immediate, change: .visited($0))
+                })
             }
             if let title = spot.sourceAnimeTitle, !title.isEmpty {
                 Section("Source Work") { Text(title) }
             }
             if !isVisited {
-                SpotPhotoPicker(photoData: $photoData, isLoading: $isLoadingPhoto)
+                SpotPhotoPicker(photoData: tracking($photoData, didChange: stagePhoto), isLoading: $isLoadingPhoto)
             }
-            CoordinateFields(latitude: $latitude, longitude: $longitude)
-            Section {
-                Button("Save", action: save)
-                    .disabled(!canSave || isLoadingPhoto)
-            }
+            CoordinateFields(
+                latitude: tracking($latitude) { _ in stageCoordinates() },
+                longitude: tracking($longitude) { _ in stageCoordinates() },
+                onEditingEnded: finishCoordinateEdit
+            )
             VisitLogsSection(spot: spot)
 
             Section("Map") {
@@ -99,7 +100,10 @@ struct EditSpotView: View {
                     Color.clear
                         .contentShape(Rectangle())
                         .onTapGesture {
-                            if coordinate != nil { showMap = true }
+                            if coordinate != nil {
+                                finishCoordinateEdit()
+                                showMap = true
+                            }
                         }
                 }
                 .frame(height: 240)
@@ -112,18 +116,79 @@ struct EditSpotView: View {
                 }
             }
         }
+        .safeAreaInset(edge: .bottom) {
+            EditorSaveFeedback(message: autosave.errorMessage, retry: autosave.retryFailures)
+        }
         .navigationTitle("Edit Spot")
-        .operationError("Couldn't Save Spot", message: $saveError)
+        .navigationBarBackButtonHidden()
+        .toolbarVisibility(.hidden, for: .tabBar)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.headline)
-                }
+                Button("Close", systemImage: "xmark", action: close)
+                    .labelStyle(.iconOnly)
             }
         }
+        .alert("Leave with unsaved changes?", isPresented: $confirmsDiscard) {
+            Button("Keep Editing", role: .cancel, action: keepEditing)
+            Button("Discard Unsaved Changes", role: .destructive, action: finish)
+        } message: {
+            if isLoadingPhoto {
+                Text("A photo is still loading. Your saved changes will be kept.")
+            } else {
+                Text("Your saved changes will be kept.")
+            }
+        }
+    }
+
+    private func tracking<Value: Equatable>(
+        _ binding: Binding<Value>, didChange: @escaping (Value) -> Void
+    ) -> Binding<Value> {
+        Binding(get: { binding.wrappedValue }, set: { value in
+            guard value != binding.wrappedValue else { return }
+            binding.wrappedValue = value
+            didChange(value)
+        })
+    }
+
+    private func stage(_ field: Field, timing: EditorAutosave<Field>.Timing, change: SpotEdit?) {
+        let save: (() throws -> Void)? = change.map { change in
+            { [spot, context = modelContext] in
+                try SpotSaveService().update(spot, change: change, in: context)
+            }
+        }
+        autosave.stage(field, timing: timing, save: save)
+    }
+
+    private func stageCoordinates() {
+        stage(.coordinate, timing: .deferred, change: coordinate.map(SpotEdit.coordinate))
+    }
+
+    private func finishCoordinateEdit() {
+        if !confirmsDiscard { autosave.commit(.coordinate) }
+    }
+
+    private func stagePhoto(_ data: Data?) {
+        let shouldDefer = confirmsDiscard
+        if shouldDefer { stagedPhotoDuringConfirmation = true }
+        stage(.photo, timing: shouldDefer ? .deferred : .immediate, change: .photo(data))
+    }
+
+    private func keepEditing() {
+        if stagedPhotoDuringConfirmation {
+            stagedPhotoDuringConfirmation = false
+            autosave.commit(.photo)
+        }
+    }
+
+    private func close() {
+        autosave.flush()
+        if autosave.hasUnsavedChanges || isLoadingPhoto { confirmsDiscard = true }
+        else { finish() }
+    }
+
+    private func finish() {
+        autosave.finish()
+        dismiss()
     }
 }
 
