@@ -34,6 +34,11 @@ nonisolated struct RoutePlanningProblem: Sendable {
         case unreachable
     }
 
+    struct Leg: Hashable, Sendable {
+        let from: String
+        let to: String
+    }
+
     enum InputError: Error, Equatable {
         case invalidTripWindow
         case duplicateStopID(String)
@@ -50,7 +55,7 @@ nonisolated struct RoutePlanningProblem: Sendable {
     let stopsByID: [String: Stop]
     private let travelTimes: [String: [String: TravelTime]]
 
-    /// Each pair of distinct IDs needs an explicit time or an unreachable entry.
+    /// Each leg the solver can try needs an explicit time or an unreachable entry.
     /// Reusing an ID for different roles (such as a round trip) implies zero travel time.
     init(startID: String, endID: String, window: TimeWindow, stops: [Stop],
          travelTimes: [String: [String: TravelTime]]) throws {
@@ -63,20 +68,18 @@ nonisolated struct RoutePlanningProblem: Sendable {
             stopsByID[stop.id] = stop
         }
 
-        let locationIDs = Set(stopsByID.keys).union([startID, endID]).sorted()
-        for from in locationIDs {
-            for to in locationIDs {
-                let time = travelTimes[from]?[to]
-                if from == to {
-                    guard time == nil || time == .minutes(0) else {
-                        throw InputError.invalidTravelTime(from: from, to: to)
-                    }
-                } else {
-                    guard let time else { throw InputError.missingTravelTime(from: from, to: to) }
-                    if case .minutes(let minutes) = time, minutes < 0 {
-                        throw InputError.invalidTravelTime(from: from, to: to)
-                    }
-                }
+        let stopIDs = Set(stopsByID.keys)
+        for id in stopIDs.union([startID, endID]).sorted() {
+            if let time = travelTimes[id]?[id], time != .minutes(0) {
+                throw InputError.invalidTravelTime(from: id, to: id)
+            }
+        }
+        for leg in Self.requiredLegs(startID: startID, endID: endID, stopIDs: stopIDs) {
+            guard let time = travelTimes[leg.from]?[leg.to] else {
+                throw InputError.missingTravelTime(from: leg.from, to: leg.to)
+            }
+            if case .minutes(let minutes) = time, minutes < 0 {
+                throw InputError.invalidTravelTime(from: leg.from, to: leg.to)
             }
         }
 
@@ -86,6 +89,14 @@ nonisolated struct RoutePlanningProblem: Sendable {
         self.stops = stops
         self.stopsByID = stopsByID
         self.travelTimes = travelTimes
+    }
+
+    static func requiredLegs(startID: String, endID: String, stopIDs: Set<String>) -> [Leg] {
+        let origins = stopIDs.union([startID]).sorted()
+        let destinations = stopIDs.union([endID]).sorted()
+        return origins.flatMap { from in
+            destinations.compactMap { to in from == to ? nil : Leg(from: from, to: to) }
+        }
     }
 
     func travelMinutes(from: String, to: String) -> Int? {

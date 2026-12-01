@@ -15,8 +15,9 @@ def main():
     repository = Path(__file__).resolve().parents[1]
     sources = [
         "Services/RoutePlanning/RoutePlanningProblem.swift", "Services/RoutePlanning/RouteEvaluator.swift",
-        "Services/RoutePlanning/RoutePlanner.swift",
-        "ViewModels/RoutePlanningDraft.swift", "Utilities/RouteClock.swift",
+        "Services/RoutePlanning/RoutePlanner.swift", "Services/RoutePlanning/RoutePlanningSnapshot.swift",
+        "Services/RoutePlanning/WalkingTravelTime.swift", "Services/RoutePlanning/WalkingTravelTimeService.swift",
+        "ViewModels/RoutePlanningDraft.swift", "ViewModels/RoutePlanningViewModel.swift", "Utilities/RouteClock.swift",
         "Models/PilgrimagePlan.swift", "Models/PilgrimageSpot.swift",
         "Models/VisitLog.swift", "Models/PlanStatus.swift", "Models/AnitabiSourceKey.swift", "Models/AnitabiSpotCandidate.swift",
         "ViewModels/OngoingViewModel.swift", "ViewModels/PilgrimageCameraViewModel.swift", "Services/PlanStatusSaveService.swift",
@@ -29,7 +30,7 @@ def main():
         "ViewModels/SpotMapPickerViewModel.swift", "Services/MapLocationService.swift", "Services/AppleMapsLinkService.swift", "Services/SpotPhotoEncoding.swift", "Services/VisitComparisonService.swift",
     ]
     tests = [
-        "RoutePlanningTests.swift",
+        "RoutePlanningTests.swift", "RoutePlanningViewModelTests.swift", "WalkingTravelTimeTests.swift",
         "OngoingTests.swift", "OngoingMigrationTests.swift", "BackupTests.swift", "VisitDataCleanupTests.swift",
         "PlanMapLayoutTests.swift", "VisitLogTests.swift", "VisitLogMigrationTests.swift",
         "PersistenceIntegrityTests.swift", "EditorAutosaveTests.swift", "CoordinateImportTests.swift", "DeletionMigrationTests.swift",

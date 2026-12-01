@@ -3,6 +3,9 @@ import UIKit
 
 struct RoutePlanningView: View {
     @State private var draft: RoutePlanningDraft
+    @State private var model = RoutePlanningViewModel()
+    @State private var showsResult = false
+    @Environment(\.locale) private var locale
 
     init(plan: PilgrimagePlan) {
         let candidates = plan.spots.map { spot in
@@ -18,33 +21,43 @@ struct RoutePlanningView: View {
         Form {
             Section("Trip Time") {
                 LabeledContent("Trip Date") {
-                    Text(draft.tripDate, format: Date.FormatStyle(
-                        date: .abbreviated, time: .omitted, timeZone: draft.dateDisplayTimeZone
-                    ))
+                    Text(verbatim: Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale,
+                                                    timeZone: draft.dateDisplayTimeZone).format(draft.tripDate))
                 }
                 NavigationLink {
-                    RouteTimeZonePicker(selection: $draft.timeZone, deviceTimeZone: draft.dateDisplayTimeZone)
+                    RouteTimeZonePicker(selection: editableDraft.timeZone, deviceTimeZone: draft.dateDisplayTimeZone)
                 } label: {
                     LabeledContent("Time Zone", value: timeZoneName(draft.timeZone.identifier))
                 }
-                RouteTimeField(title: "Departure", minute: $draft.hours.opensAt, suggestedMinute: 9 * 60)
-                RouteTimeField(title: "Latest Arrival", minute: $draft.hours.closesAt, suggestedMinute: 18 * 60)
-                if draft.hours.hasInvalidOrder {
+                RouteTimeField(title: "Departure", minute: editableDraft.hours.opensAt, suggestedMinute: 9 * 60)
+                if model.validationIssues.contains(.missingDeparture) {
+                    RouteFieldError("Set the departure time.")
+                }
+                RouteTimeField(title: "Latest Arrival", minute: editableDraft.hours.closesAt, suggestedMinute: 18 * 60)
+                if model.validationIssues.contains(.missingLatestArrival) {
+                    RouteFieldError("Set the latest arrival time.")
+                } else if draft.hours.hasInvalidOrder {
                     RouteFieldError("Latest arrival must be after departure on the same day.")
                 }
             }
 
             Section("Start & Finish") {
                 NavigationLink {
-                    RouteEndpointEditor(title: "Start", endpoint: $draft.start, candidates: draft.candidates)
+                    RouteEndpointEditor(title: "Start", endpoint: editableDraft.start, candidates: draft.candidates)
                 } label: {
                     LabeledContent("Start", value: endpointSummary(draft.start))
                 }
+                if model.validationIssues.contains(.invalidStart) {
+                    RouteFieldError("Choose a start with a name and valid coordinates.")
+                }
                 NavigationLink {
-                    RouteEndpointEditor(title: "Finish", endpoint: $draft.finish,
+                    RouteEndpointEditor(title: "Finish", endpoint: editableDraft.finish,
                                         candidates: draft.candidates, allowsReturn: true)
                 } label: {
                     LabeledContent("Finish", value: finishSummary)
+                }
+                if model.validationIssues.contains(.invalidFinish) {
+                    RouteFieldError("Choose a finish with a name and valid coordinates.")
                 }
             }
 
@@ -52,18 +65,34 @@ struct RoutePlanningView: View {
                 if draft.candidates.isEmpty {
                     Text("No spots in this plan. You can still set a start and finish.")
                         .foregroundStyle(.secondary)
-                }
-                ForEach($draft.candidates) { $candidate in
+                } else {
                     NavigationLink {
-                        RouteStopEditor(candidate: $candidate)
+                        RouteStopSelectionView(candidates: editableDraft.candidates)
+                    } label: {
+                        LabeledContent("Choose Stops", value: "\(includedStopCount) of \(RoutePlanningSnapshot.maxCandidates)")
+                    }
+                    if includedStopCount > RoutePlanningSnapshot.maxCandidates {
+                        RouteFieldError("Choose up to \(RoutePlanningSnapshot.maxCandidates) stops to generate a route.")
+                    }
+                }
+                ForEach(editableDraft.candidates) { $candidate in
+                    NavigationLink {
+                        RouteStopEditor(candidate: $candidate, model: model)
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(candidate.name)
-                            Text(candidate.isRequired ? "Required" : "Optional")
+                            Text(stopStatus(candidate))
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                             if !candidate.coordinate.isValid {
                                 RouteFieldError("Fix coordinates in Plan Detail.")
+                            }
+                            if model.validationIssues.contains(.invalidDuration(candidate.id)) {
+                                RouteFieldError("Set a positive stay duration.")
+                            }
+                            if model.validationIssues.contains(.incompleteVisitWindow(candidate.id)) ||
+                                model.validationIssues.contains(.invalidVisitWindow(candidate.id)) {
+                                RouteFieldError("Complete or correct this visit window.")
                             }
                         }
                     }
@@ -73,9 +102,90 @@ struct RoutePlanningView: View {
             } footer: {
                 Text("Leaving route planning discards this draft.")
             }
+
+            generationSection
         }
         .navigationTitle("Plan Route")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(isPresented: $showsResult) {
+            if let result = model.result {
+                RoutePlanningResultView(result: result, isStale: model.isResultStale)
+            }
+        }
+        .onChange(of: model.result?.id) { _, id in
+            if id != nil { showsResult = true }
+        }
+        .onDisappear { model.cancelGeneration() }
+    }
+
+    private var editableDraft: Binding<RoutePlanningDraft> {
+        Binding(get: { draft }, set: { updated in
+            guard updated != draft else { return }
+            draft = updated
+            model.draftDidChange(updated)
+        })
+    }
+
+    private var includedStopCount: Int {
+        draft.candidates.count(where: \.participates)
+    }
+
+    private func stopStatus(_ candidate: RoutePlanningDraft.Candidate) -> LocalizedStringKey {
+        if candidate.isRequired { return "Required" }
+        return candidate.isIncluded ? "Optional" : "Excluded"
+    }
+
+    private var generationSection: some View {
+        Section("Walking Route") {
+            switch model.phase {
+            case .idle:
+                EmptyView()
+            case .estimating(let completed, let total):
+                ProgressView(value: Double(completed), total: Double(max(total, 1))) {
+                    Text("Checking walking times…")
+                } currentValueLabel: {
+                    Text("\(completed) of \(total) legs checked")
+                }
+                Button("Cancel") { model.cancelGeneration() }
+            case .missingEstimates(let legs):
+                RouteFieldError("Walking times are missing for these legs.")
+                ForEach(legs) { leg in
+                    Text("\(leg.fromName) → \(leg.toName)")
+                        .foregroundStyle(.secondary)
+                }
+            case .infeasible(let names):
+                RouteFieldError("No route fits the current constraints and walking times.")
+                ForEach(Array(names.enumerated()), id: \.offset) { _, name in
+                    Text("\(name) needs more time than its available visit window.")
+                        .foregroundStyle(.secondary)
+                }
+            case .configurationUnavailable:
+                RouteFieldError("Walking estimates aren't configured for this build.")
+            case .failed:
+                RouteFieldError("Couldn't generate a route. Please try again.")
+            }
+
+            if !model.isGenerating {
+                if !model.validationIssues.isEmpty {
+                    RouteFieldError("Review the highlighted fields above.")
+                }
+                Button(generationActionTitle, systemImage: "figure.walk", action: generate)
+                if model.result != nil {
+                    Button(model.isResultStale ? "View Previous Route" : "View Route") {
+                        showsResult = true
+                    }
+                }
+            }
+        }
+    }
+
+    private var generationActionTitle: LocalizedStringKey {
+        model.hasMissingEstimates ? "Retry Walking Times" : "Generate Route"
+    }
+
+    private func generate() {
+        let service = WalkingTravelTimeService()
+        model.generate(draft, estimate: service.estimates)
     }
 
     private var finishSummary: String {
@@ -138,13 +248,42 @@ private struct RouteEndpointEditor: View {
     }
 }
 
+private struct RouteStopSelectionView: View {
+    @Binding var candidates: [RoutePlanningDraft.Candidate]
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach($candidates) { $candidate in
+                    if candidate.isRequired {
+                        LabeledContent(candidate.name, value: String(localized: "Required"))
+                    } else {
+                        Toggle(candidate.name, isOn: $candidate.isIncluded)
+                    }
+                }
+            } footer: {
+                Text("Choose up to \(RoutePlanningSnapshot.maxCandidates) stops. Required stops are included.")
+            }
+        }
+        .navigationTitle("Choose Stops")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
 private struct RouteStopEditor: View {
     @Binding var candidate: RoutePlanningDraft.Candidate
+    let model: RoutePlanningViewModel
 
     var body: some View {
         Form {
             Section("Visit") {
-                Toggle("Required Stop", isOn: $candidate.isRequired)
+                Toggle("Required Stop", isOn: Binding(
+                    get: { candidate.isRequired },
+                    set: { isRequired in
+                        candidate.isRequired = isRequired
+                        if isRequired { candidate.isIncluded = true }
+                    }
+                ))
                 Picker("Priority", selection: $candidate.priority) {
                     Text("Low").tag(RoutePlanningProblem.Priority.low)
                     Text("Normal").tag(RoutePlanningProblem.Priority.normal)
@@ -170,6 +309,8 @@ private struct RouteStopEditor: View {
                     RouteTimeField(title: "Closes", minute: $candidate.visitHours.closesAt, suggestedMinute: 17 * 60)
                     if candidate.visitHours.hasInvalidOrder {
                         RouteFieldError("Closing time must be after opening time on the same day.")
+                    } else if model.validationIssues.contains(.incompleteVisitWindow(candidate.id)) {
+                        RouteFieldError("Set both opening and closing times.")
                     }
                 }
             }

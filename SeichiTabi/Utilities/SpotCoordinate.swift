@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated struct SpotCoordinate: Equatable {
+nonisolated struct SpotCoordinate: Hashable, Sendable {
     let latitude: Double
     let longitude: Double
 

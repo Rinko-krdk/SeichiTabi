@@ -1,7 +1,7 @@
 import Foundation
 
-nonisolated struct RoutePlanningDraft {
-    struct Hours {
+nonisolated struct RoutePlanningDraft: Equatable {
+    struct Hours: Equatable {
         var opensAt: Int?
         var closesAt: Int?
 
@@ -11,15 +11,18 @@ nonisolated struct RoutePlanningDraft {
         }
     }
 
-    struct Candidate: Identifiable {
+    struct Candidate: Identifiable, Equatable {
         let id = UUID()
         let name: String
         let coordinate: SpotCoordinate
+        var isIncluded = true
         var isRequired = false
         var priority = RoutePlanningProblem.Priority.normal
         var durationText = "15"
         var hasVisitWindow = false
         var visitHours = Hours()
+
+        var participates: Bool { isIncluded || isRequired }
 
         var duration: Int? {
             guard let minutes = Int(durationText.trimmingCharacters(in: .whitespaces)), minutes > 0 else {
@@ -36,7 +39,7 @@ nonisolated struct RoutePlanningDraft {
         case returnToStart
     }
 
-    struct Endpoint {
+    struct Endpoint: Equatable {
         var choice = LocationChoice.unselected
         var name = ""
         var latitude = ""

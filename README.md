@@ -2,7 +2,7 @@
 
 SeichiTabi is an iOS anime pilgrimage planner. Find places connected to a work, decide which stops matter and when they can be visited, and plan a route that fits the day. Check-in dates help track visits during the trip.
 
-The current milestone is **single-day route planning**. Open **Plan Route** in Plan Detail to draft a day's timing, start and finish, and stop constraints. The draft lasts until you leave route planning. The [offline prototype](changes/route-planning-prototype.md) is testable today. In-app generation and results, followed by real travel estimates, are upcoming work. See the [interaction specification](changes/route-planning-interaction.md) and [roadmap](docs/ROADMAP.md#active-development--single-day-route-planning) for the fixed travel-time sample and acceptance criteria.
+To plan a single day on foot, open **Plan Route** in Plan Detail, set the trip times and endpoints, and include up to five candidate stops. Tap **Generate Route** to see an estimated itinerary with Valhalla walking times, visit windows, and any optional stops left out. Use **Edit Constraints** to revise the draft and generate again. The draft and itinerary last until you leave route planning. See the [interaction specification](changes/route-planning-interaction.md) and [roadmap](docs/ROADMAP.md#active-development--single-day-route-planning) for acceptance criteria and test status.
 
 ## Current capabilities
 
@@ -45,13 +45,15 @@ xcrun simctl list devices available
 
 For agent-assisted development, the developer owns manual Simulator/device testing. Agents run available builds and checks without Simulator access, and leave Simulator-dependent tests unexecuted unless explicitly requested. The generic simulator-target build above compiles without running the app. See AGENTS for the project-specific feature-development rule.
 
+The Debug build uses the public Valhalla demo at `https://valhalla1.openstreetmap.de/sources_to_targets`. To enable walking estimates in Release, set `SEICHITABI_VALHALLA_MATRIX_URL` in the SeichiTabi target’s Release build settings to the full HTTPS matrix URL of your Valhalla instance. [Valhalla demo service guidance](https://valhalla.github.io/valhalla/start/introduction/#public-demo-server)
+
 Run business checks on macOS without Simulator:
 
 ```sh
 python3 scripts/test_host.py
 ```
 
-The script uses Python 3 and Xcode's Swift toolchain. It copies unchanged models, state/save logic and map-layout helpers into a disposable Swift package with no external dependencies, runs the VisitLog/Ongoing/map/import/persistence/migration tests and removes the temporary package. macOS SwiftData results do not establish iOS runtime or UI behavior. Migration fixtures represent the pre-VisitLog plan/spot schema from Git commit `e6ed564`, the pre-hasStarted schema with VisitLog, the subsequent rated schema, the rating-free schema before explicit log relationships and the schema before optional import-source fields; they do not represent every historical store version.
+The script uses Python 3 and Xcode's Swift toolchain. It copies unchanged models, state/save logic and map-layout helpers into a disposable Swift package with no external dependencies, runs the tests and removes the temporary package. Route planning tests use fixed estimates. macOS SwiftData results do not establish iOS runtime or UI behavior. Migration fixtures represent the pre-VisitLog plan/spot schema from Git commit `e6ed564`, the pre-hasStarted schema with VisitLog, the subsequent rated schema, the rating-free schema before explicit log relationships and the schema before optional import-source fields; they do not represent every historical store version.
 
 For developer-run tests, choose an installed simulator name/runtime; this example uses the audit environment:
 

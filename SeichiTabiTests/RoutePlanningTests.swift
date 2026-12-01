@@ -120,6 +120,95 @@ struct RoutePlanningTests {
         #expect(draft.candidates.isEmpty)
     }
 
+    @Test func walkingSnapshotEnforcesCapAndKeepsRequiredStopsInScope() throws {
+        let candidates = (0..<6).map { index in
+            RoutePlanningDraft.Candidate(name: "Stop \(index)", coordinate: .init(latitude: 35, longitude: 139))
+        }
+        var draft = walkingDraft(candidates: candidates)
+        let allParticipateByDefault = draft.candidates.allSatisfy(\.participates)
+        #expect(allParticipateByDefault)
+        #expect(throws: RoutePlanningSnapshot.ValidationError(issues: [.tooManyCandidates])) {
+            try RoutePlanningSnapshot(draft: draft)
+        }
+
+        draft.candidates[0].isIncluded = false
+        draft.candidates[0].isRequired = true
+        draft.candidates[5].isIncluded = false
+        let snapshot = try RoutePlanningSnapshot(draft: draft)
+        #expect(snapshot.stops.count == 5)
+        #expect(snapshot.stops.first?.id == candidates[0].id.uuidString)
+        #expect(snapshot.stops.first?.isRequired == true)
+        #expect(snapshot.locationsByID[candidates[5].id.uuidString] == nil)
+        #expect(snapshot.legs.count == 31)
+    }
+
+    @Test func walkingSnapshotReportsFieldErrorsBeforeRequestingEstimates() throws {
+        var invalid = RoutePlanningDraft.Candidate(name: "Invalid", coordinate: .init(latitude: 91, longitude: 0))
+        invalid.durationText = "0"
+        invalid.hasVisitWindow = true
+        invalid.visitHours.opensAt = 540
+        var draft = walkingDraft(candidates: [invalid])
+        draft.hours.opensAt = nil
+        draft.finish.name = "  "
+        #expect(throws: RoutePlanningSnapshot.ValidationError(issues: [
+            .missingDeparture, .invalidFinish, .invalidCoordinate(invalid.id),
+            .invalidDuration(invalid.id), .incompleteVisitWindow(invalid.id)
+        ])) { try RoutePlanningSnapshot(draft: draft) }
+
+        draft.hours = .init(opensAt: 541, closesAt: 540)
+        draft.finish.name = "Finish"
+        draft.candidates[0].visitHours.closesAt = 539
+        #expect(throws: RoutePlanningSnapshot.ValidationError(issues: [
+            .invalidTripWindow, .invalidCoordinate(invalid.id), .invalidDuration(invalid.id), .invalidVisitWindow(invalid.id)
+        ])) { try RoutePlanningSnapshot(draft: draft) }
+
+        draft.hours = .init(opensAt: 540, closesAt: 600)
+        draft.candidates[0].isIncluded = false
+        let snapshot = try RoutePlanningSnapshot(draft: draft)
+        #expect(snapshot.stops.isEmpty)
+        #expect(snapshot.legs == [.init(from: snapshot.start.id, to: snapshot.finish.id)])
+        #expect(try itinerary(RoutePlanner.exact(snapshot.problem(
+            travelTimes: [snapshot.start.id: [snapshot.finish.id: .minutes(15)]]
+        ))).endArrival == 555)
+    }
+
+    @Test func walkingSnapshotReusesSpotIdentityAcrossEndpointAndVisitRoles() throws {
+        let candidate = RoutePlanningDraft.Candidate(name: "Start Shrine", coordinate: .init(latitude: 35, longitude: 139))
+        var draft = walkingDraft(candidates: [candidate])
+        draft.start.choice = .spot(candidate.id)
+        draft.finish.choice = .returnToStart
+        draft.candidates[0].isRequired = true
+        let snapshot = try RoutePlanningSnapshot(draft: draft)
+        #expect(snapshot.start.id == snapshot.finish.id)
+        #expect(snapshot.start.id == snapshot.stops.first?.id)
+        #expect(snapshot.legs.isEmpty)
+        let result = try itinerary(RoutePlanner.exact(snapshot.problem(travelTimes: [:])))
+        #expect(result.visits.count == 1)
+        #expect(result.travelMinutes == 0)
+        #expect(result.endArrival == 555)
+    }
+
+    @Test func matrixOnlyRequiresArcsTheSolverCanUse() throws {
+        let a = Problem.Stop(id: "A", duration: 1, isRequired: true)
+        let b = Problem.Stop(id: "B", duration: 1)
+        var matrix: Matrix = [
+            "start": ["A": .minutes(1), "B": .unreachable, "end": .minutes(1)],
+            "A": ["B": .minutes(1), "end": .minutes(1)],
+            "B": ["A": .minutes(15), "end": .minutes(1)]
+        ]
+        func makeProblem(_ travelTimes: Matrix) throws -> Problem {
+            try Problem(startID: "start", endID: "end", window: .init(opensAt: 0, closesAt: 5),
+                        stops: [a, b], travelTimes: travelTimes)
+        }
+        #expect(try itinerary(RoutePlanner.exact(makeProblem(matrix))).visits.map(\.stopID) == ["A", "B"])
+
+        matrix["B"]?["A"] = nil
+        #expect(throws: Problem.InputError.missingTravelTime(from: "B", to: "A")) { try makeProblem(matrix) }
+        matrix["B"]?["A"] = .unreachable
+        matrix["A"]?["A"] = .minutes(1)
+        #expect(throws: Problem.InputError.invalidTravelTime(from: "A", to: "A")) { try makeProblem(matrix) }
+    }
+
     @Test func interactionExampleWaitsOmitsAStopAndReplans() throws {
         // Matches the fixed sample in changes/route-planning-interaction.md.
         let travel: Matrix = [
@@ -334,6 +423,14 @@ struct RoutePlanningTests {
                 }
             }
         }
+    }
+
+    private func walkingDraft(candidates: [RoutePlanningDraft.Candidate]) -> RoutePlanningDraft {
+        var draft = RoutePlanningDraft(tripDate: Date(), candidates: candidates, deviceTimeZone: .gmt)
+        draft.hours = .init(opensAt: 540, closesAt: 600)
+        draft.start = .init(choice: .custom, name: "Start", latitude: "35", longitude: "139")
+        draft.finish = .init(choice: .custom, name: "Finish", latitude: "35.1", longitude: "139")
+        return draft
     }
 
     private func problem(_ stops: [Problem.Stop], start: Int = 0, end: Int = 300,
