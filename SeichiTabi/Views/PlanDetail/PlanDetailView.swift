@@ -60,6 +60,16 @@ struct PlanDetailView: View {
                 }
             }
             
+            Section {
+                NavigationLink {
+                    RoutePlanningView(plan: plan)
+                } label: {
+                    Label("Plan Route", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                }
+            } footer: {
+                Text("Set your start, finish, and visit constraints for a single day.")
+            }
+
             Section("Spots") {
                 if plan.spots.isEmpty {
                     Text("No spots added yet.")

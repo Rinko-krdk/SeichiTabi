@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import SeichiTabi
 
@@ -5,6 +6,119 @@ struct RoutePlanningTests {
     private typealias Problem = RoutePlanningProblem
     private typealias Outcome = RoutePlanner.Outcome
     private typealias Matrix = [String: [String: Problem.TravelTime]]
+
+    @Test(arguments: [0, 9 * 60 + 37, 12 * 60, 23 * 60 + 59], ["en_GB", "en_US"])
+    func routeClockPreservesWallClockMinutesAcrossPickerAndSummary(minute: Int, localeID: String) throws {
+        let pickerValue = RouteClock.date(for: minute)
+        let locale = Locale(identifier: localeID)
+        let summary = RouteClock.summary(for: minute, locale: locale)
+        let expectedFormat = Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, timeZone: .gmt)
+        let displayedDate = try expectedFormat.parseStrategy.parse(summary)
+
+        #expect(RouteClock.minute(of: pickerValue) == minute)
+        #expect(RouteClock.minute(of: displayedDate) == minute)
+    }
+
+    @Test func routeDraftDefaultsAndTimeZoneChangesPreserveTripDateAndMinutes() throws {
+        let date = Date(timeIntervalSince1970: 1_800_000_000)
+        let tokyo = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        var draft = RoutePlanningDraft(tripDate: date, candidates: [
+            .init(name: "Shrine", coordinate: .init(latitude: 35, longitude: 139))
+        ], deviceTimeZone: .gmt)
+
+        #expect(draft.start.choice == .unselected)
+        #expect(draft.finish.choice == .unselected)
+        #expect(draft.hours.opensAt == nil)
+        #expect(draft.hours.closesAt == nil)
+        #expect(draft.timeZone == .gmt)
+        let candidate = try #require(draft.candidates.first)
+        #expect(!candidate.isRequired)
+        #expect(candidate.priority == .normal)
+        #expect(candidate.duration == 15)
+        #expect(!candidate.hasVisitWindow)
+        #expect(candidate.visitHours.opensAt == nil)
+
+        draft.hours = .init(opensAt: 540, closesAt: 1_080)
+        draft.timeZone = tokyo
+        #expect(draft.tripDate == date)
+        #expect(draft.dateDisplayTimeZone == .gmt)
+        #expect(draft.hours.opensAt == 540)
+        #expect(draft.hours.closesAt == 1_080)
+    }
+
+    @Test func routeDraftValidatesTimeRangesAndStayDuration() {
+        #expect(!RoutePlanningDraft.Hours(opensAt: 0, closesAt: 1_439).hasInvalidOrder)
+        #expect(!RoutePlanningDraft.Hours(opensAt: 60).hasInvalidOrder)
+        #expect(RoutePlanningDraft.Hours(opensAt: -1, closesAt: 60).hasInvalidOrder)
+        #expect(RoutePlanningDraft.Hours(opensAt: 0, closesAt: 1_440).hasInvalidOrder)
+        #expect(RoutePlanningDraft.Hours(opensAt: 60, closesAt: 60).hasInvalidOrder)
+        #expect(RoutePlanningDraft.Hours(opensAt: 60, closesAt: 59).hasInvalidOrder)
+
+        var candidate = RoutePlanningDraft.Candidate(name: "A", coordinate: .init(latitude: 0, longitude: 0))
+        candidate.hasVisitWindow = true
+        candidate.visitHours = .init(opensAt: 660, closesAt: 600)
+        #expect(candidate.visitHours.hasInvalidOrder)
+        candidate.durationText = " 20 "
+        #expect(candidate.duration == 20)
+        for input in ["", "0", "-1", "1.5", "abc"] {
+            candidate.durationText = input
+            #expect(candidate.duration == nil)
+        }
+    }
+
+    @Test func roundTripFollowsStartAndLeavesItsVisitConstraintsIndependent() {
+        let shrine = RoutePlanningDraft.Candidate(name: "Shrine", coordinate: .init(latitude: 35, longitude: 139))
+        let invalid = RoutePlanningDraft.Candidate(name: "Invalid", coordinate: .init(latitude: 91, longitude: 139))
+        var draft = RoutePlanningDraft(tripDate: Date(), candidates: [shrine, invalid])
+        draft.finish.choice = .returnToStart
+        #expect(draft.name(for: draft.resolvedFinish) == nil)
+
+        draft.start.choice = .spot(shrine.id)
+        #expect(draft.resolvedFinish.choice == .spot(shrine.id))
+        #expect(draft.name(for: draft.resolvedFinish) == "Shrine")
+        draft.candidates[0].isRequired = true
+        draft.candidates[0].durationText = "25"
+
+        draft.start.choice = .spot(invalid.id)
+        #expect(draft.name(for: draft.resolvedFinish) == nil)
+
+        draft.start.choice = .custom
+        draft.start.name = " Station "
+        draft.start.latitude = "35"
+        draft.start.longitude = "181"
+        #expect(draft.name(for: draft.resolvedFinish) == nil)
+
+        draft.start.longitude = "139"
+        #expect(draft.name(for: draft.resolvedFinish) == "Station")
+        #expect(draft.resolvedFinish.customCoordinate == .init(latitude: 35, longitude: 139))
+        #expect(draft.candidates[0].isRequired)
+        #expect(draft.candidates[0].duration == 25)
+    }
+
+    @Test func endpointImportsCoordinatesAndOnlyFillsAnEmptyName() {
+        let station = SpotCoordinate(latitude: 35, longitude: 139)
+        let secondPin = SpotCoordinate(latitude: -33.86, longitude: 151.21)
+        var draft = RoutePlanningDraft(tripDate: Date(), candidates: [])
+        draft.start.choice = .custom
+        draft.finish.choice = .custom
+        draft.start.name = "  "
+
+        draft.start.applyImportedLocation(coordinate: station, name: "Station")
+        #expect(draft.start.name == "Station")
+        #expect(draft.start.customCoordinate == station)
+        #expect(draft.finish.customCoordinate == nil)
+
+        draft.start.name = "Meet here"
+        draft.start.applyImportedLocation(coordinate: secondPin, name: "New Pin")
+        #expect(draft.start.name == "Meet here")
+        #expect(draft.start.customCoordinate == secondPin)
+
+        draft.finish.applyImportedLocation(coordinate: station, name: nil)
+        #expect(draft.finish.name.isEmpty)
+        #expect(draft.finish.customCoordinate == station)
+        #expect(draft.start.customCoordinate == secondPin)
+        #expect(draft.candidates.isEmpty)
+    }
 
     @Test func interactionExampleWaitsOmitsAStopAndReplans() throws {
         // Matches the fixed sample in changes/route-planning-interaction.md.

@@ -23,11 +23,7 @@ struct AddSpotView: View {
     @State private var isFavorite = false
     @State private var photoData: Data?
     @State private var isLoadingPhoto = false
-    @Environment(\.openURL) private var openURL
-    @State private var mapsLink = ""
-    @State private var isImporting = false
-    @State private var importError: String?
-    @State private var importID = UUID()
+    @State private var mapsImport = AppleMapsImportState()
     @State private var suggestedAddress: String?
 
     init(plan: PilgrimagePlan, candidate: AnitabiSpotCandidate? = nil, onSaved: (() -> Void)? = nil) {
@@ -87,22 +83,7 @@ struct AddSpotView: View {
                     }
                 }
             }
-            Section {
-                Button("Open Apple Maps", systemImage: "arrow.up.right.square") {
-                    openURL(URL(string: "maps://")!) { accepted in
-                        if !accepted { importError = "Apple Maps isn't available on this device." }
-                    }
-                }
-                TextField("Paste Apple Maps location link", text: $mapsLink, axis: .vertical)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                Button("Import Location") { Task { await importLocation() } }
-                    .disabled(isImporting || mapsLink.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                if isImporting { ProgressView("Reading location…") }
-                if let importError { Text(importError).font(.footnote).foregroundStyle(.secondary) }
-            } header: { Text("From Apple Maps") } footer: {
-                Text("In Apple Maps, select a place or drop a pin, choose Share and Copy Link, then paste it here. Review the fields before saving.")
-            }
+            AppleMapsImportSection(state: mapsImport, onPlaceImported: applyImportedPlace)
             Section("Spot") {
                 TextField("Name", text: $name)
                 TextField("Address", text: $address)
@@ -131,11 +112,10 @@ struct AddSpotView: View {
             }
             Section {
                 Button("Save", action: save)
-                    .disabled(!canSave || isImporting || isLoadingPhoto)
+                    .disabled(!canSave || mapsImport.isImporting || isLoadingPhoto)
             }
         }
-        .onChange(of: mapsLink) { importID = UUID(); isImporting = false; importError = nil }
-        .onDisappear { importID = UUID() }
+        .onDisappear { mapsImport.cancelImport() }
         .navigationTitle("New Spot")
         .operationError("Couldn't Save Spot", message: $saveError)
         .toolbar {
@@ -150,25 +130,13 @@ struct AddSpotView: View {
             }
         }
     }
-    private func importLocation() async {
-        guard !isImporting else { return }
-        let token = UUID(); importID = token
-        isImporting = true; importError = nil
-        defer { if importID == token { isImporting = false } }
-        do {
-            let place = try await AppleMapsLinkService().resolve(mapsLink)
-            guard importID == token, !Task.isCancelled else { return }
-            latitude = SpotCoordinate.text(for: place.coordinate.latitude)
-            longitude = SpotCoordinate.text(for: place.coordinate.longitude)
-            if address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || address == suggestedAddress {
-                let importedAddress = place.address ?? place.name
-                address = importedAddress ?? ""
-                suggestedAddress = importedAddress
-            }
-        } catch {
-            guard importID == token else { return }
-            importError = error.localizedDescription
+    private func applyImportedPlace(_ place: AppleMapsPlace) {
+        latitude = SpotCoordinate.text(for: place.coordinate.latitude)
+        longitude = SpotCoordinate.text(for: place.coordinate.longitude)
+        if address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || address == suggestedAddress {
+            let importedAddress = place.address ?? place.name
+            address = importedAddress ?? ""
+            suggestedAddress = importedAddress
         }
     }
-
 }

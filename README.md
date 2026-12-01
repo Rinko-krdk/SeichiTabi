@@ -2,7 +2,7 @@
 
 SeichiTabi is an iOS anime pilgrimage planner. Find places connected to a work, decide which stops matter and when they can be visited, and plan a route that fits the day. Check-in dates help track visits during the trip.
 
-The next milestone is **single-day route planning** with required and optional stops, visit windows, stop durations, and a start and finish. The [offline prototype](changes/route-planning-prototype.md) is testable today. The [interaction specification](changes/route-planning-interaction.md) defines constraint editing and the itinerary view using a fixed travel-time sample. App integration and real travel estimates are upcoming work. The [roadmap](docs/ROADMAP.md#active-development--single-day-route-planning) defines the integration priorities and acceptance criteria.
+The current milestone is **single-day route planning**. Open **Plan Route** in Plan Detail to draft a day's timing, start and finish, and stop constraints. The draft lasts until you leave route planning. The [offline prototype](changes/route-planning-prototype.md) is testable today. In-app generation and results, followed by real travel estimates, are upcoming work. See the [interaction specification](changes/route-planning-interaction.md) and [roadmap](docs/ROADMAP.md#active-development--single-day-route-planning) for the fixed travel-time sample and acceptance criteria.
 
 ## Current capabilities
 
