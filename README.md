@@ -1,6 +1,8 @@
 # SeichiTabi
 
-An iOS app for planning anime pilgrimage trips and recording visits. Currently an MVP; the Visit Log workflow is in development.
+SeichiTabi is an iOS anime pilgrimage planner. Find places connected to a work, decide which stops matter and when they can be visited, and plan a route that fits the day. Visit logs and photos help remember the trip afterward.
+
+The next milestone is **single-day route planning** with required and optional stops, visit windows, stop durations, and a start and finish. The [offline prototype](changes/route-planning-prototype.md) is testable today. Constraint editing, real travel estimates and itinerary results are upcoming app work. The [roadmap](docs/ROADMAP.md#active-development--single-day-route-planning) defines the integration priorities and acceptance criteria.
 
 ## Current capabilities
 
@@ -8,7 +10,7 @@ Source includes plan creation/deletion and completion status, spot creation/edit
 
 Ongoing now has a scrollable Ready page, persistent pending/ongoing/completed plan states, Stop/Resume and confirmed completion. Multiple plans can remain ongoing; reopening the app returns to Ready. The active dashboard includes a map with visit-status markers and an expanded view. Spot entry supports pasted Apple Maps place links and manual decimal coordinates before explicitly saving. Open Apple Maps, select a place or dropped pin, share/copy the link and paste it in Add Spot. Plan and spot maps exclude invalid coordinates. Plan/spot deletion explicitly saves and cascades through visit logs, with visible failure feedback and targeted recovery. UI acceptance remains developer-run.
 
-Apple Maps link import and optional notes are implemented; copy/paste and app switching remain developer-run. In-app map search/pin entry is no longer exposed; existing map previews remain. Anitabi import is temporarily unavailable in the UI because live responses have omitted spot coordinates. Existing imported spots, images, source metadata and visit logs remain available. The creation form uses “Plan Name”; the stored field remains animeTitle for compatibility.
+In Plan Detail, use **+ → Choose from Anitabi** to search for a work and select one spot. If its coordinates are missing, open Anitabi to check the location, then paste an Apple Maps place link or enter coordinates before saving. If Anitabi cannot load the list, retry, open the work map or add the spot manually. See the [rollout and verification notes](docs/ROADMAP.md#implemented-but-requiring-verification) for test status. The creation form uses “Plan Name”; the stored field remains animeTitle for compatibility.
 
 See [ROADMAP](docs/ROADMAP.md) for status and acceptance criteria, [ARCHITECTURE](docs/ARCHITECTURE.md) for data flow, and [AGENTS](AGENTS.md) for project instructions. The lightweight [SDD guide](specs/README.md) indexes current behavior specifications; [changes](changes/README.md) explains proposals, implementation and acceptance.
 
@@ -20,11 +22,9 @@ Settings also provides **Backup & Restore**, **Maps**, and **About & Help**, in 
 
 Map settings select Standard/Satellite and whether visited spots appear on multi-spot maps, including previews and expanded maps. Individual spot maps always show their spot. Lists and progress are unchanged. About & Help shows the bundle version/build, a local user guide and a GitHub issue link with a prefilled feedback template for Rinko-krdk/SeichiTabi. File-provider, share-sheet, camera, appearance and iOS restore acceptance remain developer-run.
 
-## Camera and comparison
+## Visit records and optional photos
 
-Save a Camera Reference in the spot editor, then open Add Visit Log or check in from Ongoing. View the reference, open the iPhone Camera manually from Control Center or the Home Screen, take a photo, then return and choose it from the photo library. Compare the images in the editor and save the record explicitly. The app does not automatically open Camera or receive the photo. The AVFoundation camera implementation and its preferences remain in source but have no user entry point. Device acceptance is pending.
-
-Tap a saved record's photo for a larger view. With a reference snapshot, choose **Comparison** or **Create Comparison**, then **Share Comparison**. Export places the reference above the clean real photo, keeps both complete, and includes the current spot name, record date and recorded work title when present. Sharing uses a temporary JPEG; the app does not automatically save to Photos. Photo selection, returning from Camera and share-sheet acceptance remain pending (see ROADMAP).
+Use **Add Visit Log** or check in from Ongoing to save a visit with a date and optional notes or photo. A saved Camera Reference can be paired with a photo selected from the library and shared as a comparison from the saved record. Photo selection, app switching and sharing still need device acceptance. See the [photo workflow](docs/ARCHITECTURE.md#camera-reference-snapshots-and-comparison-export) for details.
 
 ## Environment
 

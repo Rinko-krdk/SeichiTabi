@@ -9,27 +9,12 @@ import SwiftUI
 
 @Observable
 final class PlanDetailViewModel {
-    var showAddSpotSheet = false
-    var editingSpot: PilgrimageSpot?
-    
-    func openAddSpot() {
-        editingSpot = nil
-        showAddSpotSheet = true
+    enum SpotEntry: String, Identifiable {
+        case manual
+        case anitabi
+
+        var id: String { rawValue }
     }
 
-    func openEditSpot(_ spot: PilgrimageSpot) {
-        editingSpot = spot
-        showAddSpotSheet = true
-    }
-
-    func closeSpotEditor() {
-        editingSpot = nil
-        showAddSpotSheet = false
-    }
-
-//    func sortedSpots(from plan: PilgrimagePlan) -> [PilgrimageSpot] {
-//        plan.spots.sorted { lhs, rhs in
-//            lhs.orderIndex < rhs.orderIndex
-//        }
-//    }
+    var spotEntry: SpotEntry?
 }

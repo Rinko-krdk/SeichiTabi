@@ -120,15 +120,22 @@ struct PlanDetailView: View {
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    viewModel.openAddSpot()
+                Menu {
+                    Button("Add Manually", systemImage: "mappin") { viewModel.spotEntry = .manual }
+                    Button("Choose from Anitabi", systemImage: "map") { viewModel.spotEntry = .anitabi }
                 } label: {
-                    Image(systemName: "plus")
+                    Label("Add Spot", systemImage: "plus")
+                        .labelStyle(.iconOnly)
                 }
             }
         }
-        .sheet(isPresented: $viewModel.showAddSpotSheet) {
-            AddSpotView(plan: plan)
+        .sheet(item: $viewModel.spotEntry) { entry in
+            switch entry {
+            case .manual:
+                NavigationStack { AddSpotView(plan: plan) }
+            case .anitabi:
+                AnitabiSpotPickerView(plan: plan)
+            }
         }
         .sheet(isPresented: $showEditPlan) {
             EditPlanView(plan: plan)

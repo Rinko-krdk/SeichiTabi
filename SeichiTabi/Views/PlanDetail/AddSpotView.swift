@@ -10,6 +10,8 @@ import SwiftData
 
 struct AddSpotView: View {
     let plan: PilgrimagePlan
+    let candidate: AnitabiSpotCandidate?
+    private let onSaved: (() -> Void)?
     
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
@@ -30,7 +32,18 @@ struct AddSpotView: View {
     @State private var importError: String?
     @State private var importID = UUID()
     @State private var suggestedAddress: String?
-    
+
+    init(plan: PilgrimagePlan, candidate: AnitabiSpotCandidate? = nil, onSaved: (() -> Void)? = nil) {
+        self.plan = plan
+        self.candidate = candidate
+        self.onSaved = onSaved
+        _name = State(initialValue: candidate?.name ?? "")
+        if let coordinate = candidate?.coordinate {
+            _latitude = State(initialValue: SpotCoordinate.text(for: coordinate.latitude))
+            _longitude = State(initialValue: SpotCoordinate.text(for: coordinate.longitude))
+        }
+    }
+
     private var canSave: Bool {
         !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && coordinate != nil
     }
@@ -42,73 +55,103 @@ struct AddSpotView: View {
     private func save() {
         guard let coordinate, canSave else { return }
         let draft = SpotDraft(name: name, address: address, coordinate: coordinate,
-                              isFavorite: isFavorite, isVisited: false, note: note.isEmpty ? nil : note, photoData: photoData, referencePhotoData: referencePhotoData)
+                              isFavorite: isFavorite, isVisited: false, note: note.isEmpty ? nil : note,
+                              photoData: photoData, referencePhotoData: referencePhotoData, anitabiSource: candidate?.source)
         do {
             try SpotSaveService().add(draft, to: plan, in: modelContext)
-            dismiss()
+            if let onSaved { onSaved() } else { dismiss() }
+        } catch let error as SpotSaveError {
+            saveError = error.localizedDescription
         } catch {
             saveError = "Your spot couldn't be saved. Your entries are still here. Please try again.\n\(error.localizedDescription)"
         }
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Button("Open Apple Maps", systemImage: "arrow.up.right.square") {
-                        openURL(URL(string: "maps://")!) { accepted in
-                            if !accepted { importError = "Apple Maps isn't available on this device." }
-                        }
+        Form {
+            if let candidate {
+                Section("From Anitabi") {
+                    Text(candidate.source.workTitle)
+                    if coordinate == nil {
+                        Text("Needs coordinates").foregroundStyle(.secondary)
                     }
-                    TextField("Paste Apple Maps location link", text: $mapsLink, axis: .vertical)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    Button("Import Location") { Task { await importLocation() } }
-                        .disabled(isImporting || mapsLink.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    if isImporting { ProgressView("Reading location…") }
-                    if let importError { Text(importError).font(.footnote).foregroundStyle(.secondary) }
-                } header: { Text("From Apple Maps") } footer: {
-                    Text("In Apple Maps, select a place or drop a pin, choose Share and Copy Link, then paste it here. Review the fields before saving.")
-                }
-                Section("Spot") {
-                    TextField("Name", text: $name)
-                    TextField("Address", text: $address)
-                    TextField("Note", text: $note, axis: .vertical)
-                    Button {
-                        isFavorite.toggle()
-                    } label: {
-                        HStack {
-                            Text("Favorite")
-                            Spacer()
-                            Image(systemName: isFavorite ? "star.fill" : "star")
-                                .foregroundStyle(isFavorite ? .yellow : .secondary)
-                                .font(.title3)
-                        }
-                        .contentShape(Rectangle())
+                    if let url = candidate.mapURL {
+                        Link(destination: url) { Label("View in Anitabi", systemImage: "arrow.up.right.square") }
                     }
-                    .buttonStyle(.plain)
-                }
-                SpotPhotoPicker(photoData: $photoData, isLoading: $isLoadingPhoto)
-                SpotPhotoPicker(photoData: $referencePhotoData, isLoading: $isLoadingReference, title: "Camera Reference")
-                CoordinateFields(latitude: $latitude, longitude: $longitude)
-                Section {
-                    Button("Save", action: save)
-                        .disabled(!canSave || isImporting || isLoadingPhoto || isLoadingReference)
+                    if let imageURL = candidate.source.imageURL,
+                       let origin = candidate.source.origin, let originURL = candidate.source.originURL {
+                        AsyncImage(url: imageURL) { phase in
+                            if let image = phase.image {
+                                image.resizable().scaledToFit().frame(maxHeight: 180)
+                                    .accessibilityLabel("Anime screenshot")
+                            }
+                        }
+                        Link("Source: \(origin)", destination: originURL).font(.caption)
+                    }
                 }
             }
-            .onChange(of: mapsLink) { importID = UUID(); isImporting = false; importError = nil }
-            .onDisappear { importID = UUID() }
-            .navigationTitle("New Spot")
-            .operationError("Couldn't Save Spot", message: $saveError)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.headline)
+            Section {
+                Button("Open Apple Maps", systemImage: "arrow.up.right.square") {
+                    openURL(URL(string: "maps://")!) { accepted in
+                        if !accepted { importError = "Apple Maps isn't available on this device." }
                     }
                 }
+                TextField("Paste Apple Maps location link", text: $mapsLink, axis: .vertical)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button("Import Location") { Task { await importLocation() } }
+                    .disabled(isImporting || mapsLink.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                if isImporting { ProgressView("Reading location…") }
+                if let importError { Text(importError).font(.footnote).foregroundStyle(.secondary) }
+            } header: { Text("From Apple Maps") } footer: {
+                Text("In Apple Maps, select a place or drop a pin, choose Share and Copy Link, then paste it here. Review the fields before saving.")
+            }
+            Section("Spot") {
+                TextField("Name", text: $name)
+                TextField("Address", text: $address)
+                TextField("Note", text: $note, axis: .vertical)
+                Button {
+                    isFavorite.toggle()
+                } label: {
+                    HStack {
+                        Text("Favorite")
+                        Spacer()
+                        Image(systemName: isFavorite ? "star.fill" : "star")
+                            .foregroundStyle(isFavorite ? .yellow : .secondary)
+                            .font(.title3)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            SpotPhotoPicker(photoData: $photoData, isLoading: $isLoadingPhoto)
+            SpotPhotoPicker(photoData: $referencePhotoData, isLoading: $isLoadingReference, title: "Camera Reference")
+            CoordinateFields(latitude: $latitude, longitude: $longitude)
+            if candidate != nil, let coordinate {
+                Section("Map") {
+                    SpotMapView(name: name, latitude: coordinate.latitude, longitude: coordinate.longitude)
+                        .frame(height: 180)
+                        .allowsHitTesting(false)
+                }
+            }
+            Section {
+                Button("Save", action: save)
+                    .disabled(!canSave || isImporting || isLoadingPhoto || isLoadingReference)
+            }
+        }
+        .onChange(of: mapsLink) { importID = UUID(); isImporting = false; importError = nil }
+        .onDisappear { importID = UUID() }
+        .navigationTitle("New Spot")
+        .operationError("Couldn't Save Spot", message: $saveError)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.headline)
+                }
+                .accessibilityLabel("Close")
             }
         }
     }

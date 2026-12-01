@@ -17,13 +17,13 @@ def main():
         "Services/RoutePlanning/RoutePlanningProblem.swift", "Services/RoutePlanning/RouteEvaluator.swift",
         "Services/RoutePlanning/RoutePlanner.swift",
         "Models/PilgrimagePlan.swift", "Models/PilgrimageSpot.swift",
-        "Models/VisitLog.swift", "Models/PlanStatus.swift", "Models/AnitabiSourceKey.swift",
+        "Models/VisitLog.swift", "Models/PlanStatus.swift", "Models/AnitabiSourceKey.swift", "Models/AnitabiSpotCandidate.swift",
         "ViewModels/OngoingViewModel.swift", "ViewModels/PilgrimageCameraViewModel.swift", "Services/PlanStatusSaveService.swift",
         "Services/VisitLogSaveService.swift", "Services/PlanSaveService.swift", "Utilities/PlanMapLayout.swift",
         "Services/PilgrimageDeleteService.swift", "Services/SpotSaveService.swift",
         "Services/ImportedPlanSaveService.swift", "Services/BackupService.swift", "Utilities/SpotCoordinate.swift", "Utilities/CameraControls.swift",
         "Repositories/PilgrimageImportRepository.swift", "RemoteModels/AnitabiBangumiResponse.swift",
-        "ViewModels/ImportPlanViewModel.swift", "Services/AnitabiAPIService.swift",
+        "ViewModels/ImportPlanViewModel.swift", "ViewModels/AnitabiSpotPickerViewModel.swift", "Services/AnitabiAPIService.swift",
         "ViewModels/SpotMapPickerViewModel.swift", "Services/MapLocationService.swift", "Services/AppleMapsLinkService.swift", "Services/SpotPhotoEncoding.swift", "Services/VisitComparisonService.swift",
     ]
     tests = [

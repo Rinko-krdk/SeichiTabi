@@ -10,11 +10,21 @@ struct SpotDraft {
     var note: String? = nil
     var photoData: Data? = nil
     var referencePhotoData: Data? = nil
+    var anitabiSource: AnitabiSpotSource? = nil
 }
 
-enum SpotSaveError: LocalizedError {
+enum SpotSaveError: LocalizedError, Equatable {
     case invalidFields
-    var errorDescription: String? { "Enter a name and valid latitude (−90…90) and longitude (−180…180)." }
+    case targetUnavailable
+    case duplicateSource
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidFields: return "Enter a name and valid latitude (−90…90) and longitude (−180…180)."
+        case .targetUnavailable: return "This plan is no longer available."
+        case .duplicateSource: return "This Anitabi spot is already in this plan."
+        }
+    }
 }
 
 @MainActor
@@ -24,10 +34,25 @@ struct SpotSaveService {
 
     func add(_ draft: SpotDraft, to plan: PilgrimagePlan, in context: ModelContext) throws {
         try validate(draft)
+        guard plan.modelContext === context, !plan.isDeleted else { throw SpotSaveError.targetUnavailable }
+        if !context.insertedModelsArray.contains(where: { $0 === plan }) {
+            let id = plan.id
+            var query = FetchDescriptor<PilgrimagePlan>(predicate: #Predicate { $0.id == id })
+            query.includePendingChanges = false
+            guard try context.fetchCount(query) > 0 else { throw SpotSaveError.targetUnavailable }
+        }
         let original = plan.spots
+        let source = draft.anitabiSource
+        if let source, original.contains(where: { $0.anitabiSourceKey == source.key }) {
+            throw SpotSaveError.duplicateSource
+        }
         let spot = PilgrimageSpot(name: draft.name, address: draft.address,
                                   latitude: draft.coordinate.latitude, longitude: draft.coordinate.longitude,
-                                  isFavorite: draft.isFavorite, isVisited: draft.isVisited)
+                                  isFavorite: draft.isFavorite, isVisited: draft.isVisited,
+                                  imageURL: source?.imageURL?.absoluteString, anitabiBangumiID: source?.key.bangumiID,
+                                  anitabiPointID: source?.key.pointID, sourceAnimeTitle: source?.workTitle)
+        spot.anitabiOrigin = source?.origin
+        spot.anitabiOriginURL = source?.originURL?.absoluteString
         spot.note = draft.note
         spot.photoData = draft.photoData
         spot.referencePhotoData = draft.referencePhotoData

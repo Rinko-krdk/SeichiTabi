@@ -2,6 +2,20 @@
 
 This is maintained project state, not a session journal. Status is based on source plus explicitly recorded checks. Update only when meaningful status, blockers or acceptance evidence changes. Current expected behavior is being documented incrementally in [specs](../specs/README.md); proposed and active behavior changes belong in [changes](../changes/README.md). Historical milestones below are not a complete or necessarily current behavior specification.
 
+## Product direction
+
+SeichiTabi helps anime pilgrims turn a list of places into a feasible day. The primary flow is **find places → set constraints → review and adjust the route → record visits**. Anitabi and Apple Maps support discovery and coordinate entry. Visit logs, photos and comparisons support the trip record. Further capture and camera-control work is a lower priority.
+
+## Active Development — Single-day route planning
+
+The [offline prototype](../changes/route-planning-prototype.md) provides a shared itinerary evaluator, a greedy baseline and an exact solver for up to nine candidate stops. Host tests exercise directed travel times, wait and visit windows, required stops, and solver limits. App integration is the next milestone.
+
+1. **Define and edit the inputs.** Add a planning flow for an existing plan. Use its trip date, set an itinerary time zone and daily start and end times, and choose start and finish locations. Each stop can be required or optional and can specify a visit window and expected duration. Review existing plans and the backup format before choosing how to persist constraints.
+2. **Show an understandable itinerary.** Connect the prototype to the app using a fixed travel-time matrix first. Show stop order, estimated arrivals, waiting and visits. Explain timing conflicts and omitted stops where the inputs support an explanation. Report separately when the solver has confirmed infeasibility and when it has only failed to find a route.
+3. **Validate real travel estimates.** Specify the first travel mode and ETA source, then evaluate coverage and missing or unreachable legs on a real single-day plan. Let users adjust constraints and regenerate, with clear feedback when estimates are unavailable.
+
+For acceptance, a user can build and revise a single-day itinerary, see where required stops conflict with a visit window or finish time, and verify that included stops fit their constraints. Use a fixture with a required stop, an optional stop and a closing time, then repeat on a real itinerary in the supported travel mode. Provider selection and persistence belong in the integration specification.
+
 ## Completed and verified
 
 - Repository audit: Debug simulator build passed on Xcode 27.0; the template `SeichiTabiTests/example()` ran successfully on an iOS 26.5 simulator. This verifies toolchain/test entry, not business behavior. UI tests and coverage measurement were not run.
@@ -16,10 +30,10 @@ This is maintained project state, not a session journal. Status is based on sour
 - Plan creation/deletion and completion/reopening; spot creation/editing/deletion; favorites and visited flags.
 - Ongoing plan selection, dashboard progress, start/end actions; completed-plan history and search.
 - Plan and spot map previews/details; remote image display.
-- Anitabi import code is retained but its UI entry points are temporarily disabled; live responses have omitted spot coordinates. Existing imported data remains available.
+- Plan Detail supports [Anitabi single-spot selection](../changes/anitabi-spot-selection.md) with manual coordinate completion and a work-map fallback. The developer tried the flow and reported positive feedback. Detailed device scenarios and target-network availability remain unrecorded. The earlier batch import entries remain hidden.
 - SwiftData disk storage has focused macOS save/reopen, relationship deletion and migration tests. iOS runtime, UI and broader historical upgrades remain pending.
 
-## Active Development — Camera and comparison export
+## Supporting workflow — Visit photos and comparisons
 
 Current workflow: the user manually opens the standalone iPhone Camera, returns to Add Visit Log, and chooses a photo from the library for comparison and explicit save. The app does not automatically open Camera. The AVFoundation implementation, tests and stored preferences remain, with its entry and overlay-only settings hidden. The unused system camera picker implementation was removed. No SwiftData schema changes. Developer acceptance remains pending for app switching, cancelled/failed selection, photo comparison, save/relaunch and reference snapshots. Entries below describe previous implementations and historical checks.
 
@@ -31,13 +45,13 @@ The interaction description below records the prior release-to-apply implementat
 
 Camera interaction refinement implemented: hidden-reference gesture protection, left-edge return, device-range zoom presets and a long-press semicircular dial, and locked-device zoom ramps with completion observation. EV is removed from the zoom row and remains in the controls panel. 96 macOS host test functions passed across 19 suites, including hidden-reference transforms and preset range boundaries. Generic iOS Simulator-target build-for-testing is compiled without running Simulator. Developer device checks remain pending for edge-swipe conflicts, hidden-reference drag/pinch and tap-to-focus, dial accessibility/drag/release, ramp completion/interruption, framing, orientation and device zoom limits.
 
-Current workflow: AVFoundation camera entry restored with reference overlay, on-device capability-aware controls and explicit photo confirmation. Interrupted captures invalidate pending UI results; in-app captured JPEGs are bounded to 3000 pixels instead of 1600, while library imports remain at 1600. No schema changes. Generic simulator-target build-for-testing passed without launching Simulator; 94 macOS host test functions across 19 suites passed, including interrupted capture and the updated encoding limit. Actual hardware behavior is unverified. Developer: check permissions/denial and retry, capture/review/cancel/retake, interruption and background, reference alignment and framing, manual controls, orientation, photo quality, storage and iPad/large text.
+Earlier AVFoundation workflow: camera entry restored with reference overlay, on-device capability-aware controls and explicit photo confirmation. Interrupted captures invalidate pending UI results; in-app captured JPEGs are bounded to 3000 pixels instead of 1600, while library imports remain at 1600. No schema changes. Generic simulator-target build-for-testing passed without launching Simulator; 94 macOS host test functions across 19 suites passed, including interrupted capture and the updated encoding limit. Actual hardware behavior is unverified. Developer: check permissions/denial and retry, capture/review/cancel/retake, interruption and background, reference alignment and framing, manual controls, orientation, photo quality, storage and iPad/large text.
 
 Previous manual Camera / library workflow below is historical.
 
-Current workflow: the user opens the standalone iPhone Camera manually from Control Center or the Home Screen, returns to the record editor and selects a photo from the library for comparison. The app does not directly launch Camera or receive a captured photo. Verify switching away/back with an unsaved draft, selecting/replacing/cancelling a photo, snapshots, save/relaunch and comparisons on device. The previous system-picker workflow below is historical.
+Manual Camera workflow checklist: the user opens the standalone iPhone Camera manually from Control Center or the Home Screen, returns to the record editor and selects a photo from the library for comparison. The app does not directly launch Camera or receive a captured photo. Verify switching away/back with an unsaved draft, selecting/replacing/cancelling a photo, snapshots, save/relaunch and comparisons on device. The previous system-picker workflow below is historical.
 
-Current workflow: system UIImagePickerController replaces the custom camera entry point. Reference is shown before capture and beside the confirmed photo afterwards; retake/cancel preserves the prior draft, and explicit Visit Log save remains the only persistence step. Camera authorization and availability errors offer Settings or the library alternative. Overlay-only camera settings are hidden but their stored preferences and custom-camera source remain untouched. Developer acceptance pending: authorization/denial, availability, cancel, repeated retake, no-reference/library/text paths, image orientation, failure retry, save/relaunch, reference snapshots, comparison/share and iPad. The standalone Camera app feature set is not guaranteed by the system picker.
+Earlier system-picker workflow: UIImagePickerController replaced the custom camera entry point. Reference is shown before capture and beside the confirmed photo afterwards; retake/cancel preserves the prior draft, and explicit Visit Log save remains the only persistence step. Camera authorization and availability errors offer Settings or the library alternative. Overlay-only camera settings are hidden but their stored preferences and custom-camera source remain untouched. Developer acceptance pending: authorization/denial, availability, cancel, repeated retake, no-reference/library/text paths, image orientation, failure retry, save/relaunch, reference snapshots, comparison/share and iPad. The standalone Camera app feature set is not guaranteed by the system picker.
 
 Verification: generic iOS Simulator-target build-for-testing passed without running Simulator; `python3 scripts/test_host.py` passed 93 tests in 19 suites, including existing encoding and Visit Log persistence checks. The system picker, its permissions/dismissal and the new comparison presentation were not exercised on iOS or device.
 
@@ -145,7 +159,7 @@ Pending developer acceptance: Start → Stop → Resume with existing progress; 
 
 Next actions: collect developer test results and address concrete issues, collect deletion/coordinate/record-display acceptance results and verify older pre-VisitLog stores. Camera/photos remain outside this change.
 
-## In progress: M1 — Text/date Visit Log vertical slice
+## Supporting workflow — Text and date Visit Logs
 
 Check-in connects to the selected spot's editor and explicitly saves date and notes with failure recovery, visible error feedback and retry. Cancel paths only dismiss the editor. Save failure restores the original visited flag and removes the new log while preserving existing logs and unrelated pending changes. Saved logs now appear read-only in the existing spot editor; display acceptance and the remaining data-integrity work are pending.
 
@@ -164,11 +178,11 @@ Rating removal: removed the persisted VisitLog rating, initializer/save argument
 
 Acceptance: correct spot opens; a log can be saved and viewed after relaunch; failure does not report success; progress updates correctly; deleting a spot/plan has defined tested log behavior; existing stores remain safe. No photos required for this milestone.
 
-Next focused task: collect developer acceptance for the local workflow and iOS upgrades. The e6ed564 pre-VisitLog upgrade now has host regression coverage in the active milestone; entry/save, record-display, deletion and coordinate UI checks remain developer-owned. No feature implementation is authorized by this roadmap alone.
+The e6ed564 pre-VisitLog upgrade has host regression coverage. Entry/save, record display, deletion and coordinate UI checks remain pending developer acceptance.
 
 ## Planned
 
-### M2 — Reliable local planning and verification
+### Reliable local planning and verification
 
 - Implemented: explicit decimal coordinate fields, shared finite/range validation, visible errors, invalid-import filtering/counts and guarded maps. Developer interaction acceptance remains pending.
 - Add business tests for progress, completion, history filtering and API mapping/error handling; make dependencies injectable only where needed for tests.
@@ -179,17 +193,11 @@ Next focused task: collect developer acceptance for the local workflow and iOS u
 
 Acceptance: meaningful automated tests pass, invalid coordinates cannot be saved, old data is preserved, and the primary local workflow passes a documented simulator/manual smoke check.
 
-### M3 — Remaining 1.0 product scope
+### 1.0 acceptance and later work
 
-Cross-work plans with source provenance are implemented. Preserve these remaining product goals as planned, not implemented: independent anime/site organization, user location and nearby detection. Camera reference/overlay, visit photos and comparison export are implemented in the active milestone, with device acceptance pending. Confirm the smallest useful scope before each milestone; do not redesign current models merely to match the old speculative schema. Validate permission denial, device behavior and data storage as each capability is added.
+A user can add places, enter constraints, generate and revise a single-day itinerary, and understand conflicts or missing estimates. Plan and visit data survive relaunch and supported upgrades. Verify a clean-checkout build and the main flows on device. Date and notes provide a lightweight visit record.
 
-1.0 acceptance: a user can plan, locate a destination, record and revisit a visit reliably; the agreed camera/reference and anime organization scope is usable; local data survives relaunch and supported upgrades; clean-checkout build and primary user flows are verified.
-
-Deferred beyond core 1.0: cloud sync, achievements, automatic route optimization, social features, Android, and reusable templates unless explicitly reprioritized. Location reminders remain optional.
-
-### Constraint-based route planning prototype
-
-The offline single-day prototype implements shared itinerary evaluation, a greedy baseline and an exact solver for up to nine candidate spots. Scope, benchmark results and acceptance status are tracked in the [active change](../changes/route-planning-prototype.md). User-facing integration remains a separate milestone.
+Later candidates include multi-day planning, independent anime/site organization, user location and nearby detection, location reminders, reusable templates, cloud sync, achievements, social features and Android. Camera refinements follow the core planning milestone.
 
 ## Known bugs and technical debt
 

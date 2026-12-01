@@ -81,4 +81,12 @@ struct BangumiSubject: Decodable, Identifiable {
     let name: String
     let name_cn: String?
     let images: Images?
+
+    var displayTitle: String {
+        if let localizedName = name_cn?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !localizedName.isEmpty {
+            return localizedName
+        }
+        return name
+    }
 }
