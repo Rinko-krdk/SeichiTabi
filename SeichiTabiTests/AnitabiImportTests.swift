@@ -98,7 +98,7 @@ struct AnitabiImportTests {
         original.isFavorite = true
         target.spots = [original]
         context.insert(target)
-        try VisitLogSaveService().save(for: original, date: target.date, notes: "Keep log", in: context)
+        try VisitLogSaveService().save(for: original, date: target.date, in: context)
         let logID = try #require(original.visitLogs.first?.id)
         let result = try ImportedPlanSaveService().append([spot("a"), spot("a"), spot("a", work: 2), spot("b")], to: target, in: context)
         #expect(result.addedSpotCount == 2 && result.skippedDuplicateCount == 2)
@@ -142,7 +142,7 @@ struct AnitabiImportTests {
         target.spots = [original]
         context.insert(target)
         context.insert(other)
-        try VisitLogSaveService().save(for: original, date: target.date, notes: "Existing memory", in: context)
+        try VisitLogSaveService().save(for: original, date: target.date, in: context)
         other.note = "Unrelated pending change"
         let selection = [spot("new"), spot("new", work: 2)]
         let service = ImportedPlanSaveService(persist: { _ in throw Failure.simulated })

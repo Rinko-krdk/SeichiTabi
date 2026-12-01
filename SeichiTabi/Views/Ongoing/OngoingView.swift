@@ -8,8 +8,6 @@ struct OngoingView: View {
     @State private var selectedPlan: PilgrimagePlan?
 
     var body: some View {
-        @Bindable var viewModel = viewModel
-
         NavigationStack {
             Group {
                 if let selectedPlan, viewModel.activePlanID == selectedPlan.id {
@@ -20,10 +18,6 @@ struct OngoingView: View {
             }
             .navigationTitle(viewModel.isPilgrimageStarted ? "Pilgrimage Ongoing" : "Ready")
             .navigationBarTitleDisplayMode(.inline)
-        }
-        .sheet(item: $viewModel.checkInSpot) { spot in
-            VisitLogEditorView(spot: spot)
-                .id(spot.persistentModelID)
         }
         .alert("Couldn't Save Plan", isPresented: Binding(
             get: { viewModel.errorMessage != nil },

@@ -3,8 +3,10 @@ import SwiftData
 
 // A versioned value snapshot, independent of SwiftData's on-disk schema.
 struct PilgrimageBackup: Codable {
+    static let currentVersion = 2
+
     var format = "SeichiTabi"
-    var version = 1
+    var version = Self.currentVersion
     var createdAt = Date()
     var plans: [Plan]
 
@@ -23,14 +25,12 @@ struct PilgrimageBackup: Codable {
     struct Spot: Codable {
         var name: String
         var address: String
-        var note: String?
         var latitude: Double
         var longitude: Double
         var isFavorite: Bool
         var isVisited: Bool
         var imageURL: String?
         var photoData: Data?
-        var referencePhotoData: Data?
         var anitabiBangumiID: Int?
         var anitabiPointID: String?
         var sourceAnimeTitle: String?
@@ -42,10 +42,6 @@ struct PilgrimageBackup: Codable {
     struct Log: Codable {
         var id: UUID
         var date: Date
-        var notes: String?
-        var photoData: Data?
-        var referencePhotoData: Data?
-        var sourceAnimeTitleSnapshot: String?
     }
 
     var spotCount: Int { plans.reduce(0) { $0 + $1.spots.count } }
@@ -80,16 +76,14 @@ struct BackupService {
                 destination: plan.destination, date: plan.date, note: plan.note,
                 isCompleted: plan.isCompleted, hasStarted: plan.hasStarted, coverImageURL: plan.coverImageURL,
                 spots: plan.spots.map { spot in
-                    PilgrimageBackup.Spot(name: spot.name, address: spot.address, note: spot.note,
+                    PilgrimageBackup.Spot(name: spot.name, address: spot.address,
                         latitude: spot.latitude, longitude: spot.longitude, isFavorite: spot.isFavorite,
                         isVisited: spot.isVisited, imageURL: spot.imageURL, photoData: spot.photoData,
-                        referencePhotoData: spot.referencePhotoData, anitabiBangumiID: spot.anitabiBangumiID,
+                        anitabiBangumiID: spot.anitabiBangumiID,
                         anitabiPointID: spot.anitabiPointID, sourceAnimeTitle: spot.sourceAnimeTitle,
                         anitabiOrigin: spot.anitabiOrigin, anitabiOriginURL: spot.anitabiOriginURL,
                         logs: spot.visitLogs.map { log in
-                            PilgrimageBackup.Log(id: log.id, date: log.date, notes: log.notes,
-                                photoData: log.photoData, referencePhotoData: log.referencePhotoData,
-                                sourceAnimeTitleSnapshot: log.sourceAnimeTitleSnapshot)
+                            PilgrimageBackup.Log(id: log.id, date: log.date)
                         })
                 })
         })
@@ -101,9 +95,7 @@ struct BackupService {
     func decode(_ data: Data) throws -> PilgrimageBackup {
         let decoder = JSONDecoder()
         decoder.nonConformingFloatDecodingStrategy = .convertFromString(positiveInfinity: "Infinity", negativeInfinity: "-Infinity", nan: "NaN")
-        let backup = try decoder.decode(PilgrimageBackup.self, from: data)
-        try validate(backup)
-        return backup
+        return try prepareRestore(decoder.decode(PilgrimageBackup.self, from: data))
     }
 
     struct RestoreResult {
@@ -111,8 +103,8 @@ struct BackupService {
         let skipped: Int
     }
 
-    func restore(_ backup: PilgrimageBackup, into container: ModelContainer) throws -> RestoreResult {
-        try validate(backup)
+    func restore(_ archive: PilgrimageBackup, into container: ModelContainer) throws -> RestoreResult {
+        let backup = try prepareRestore(archive)
         // This context owns only the import, so rollback never discards an editor's pending changes.
         let context = ModelContext(container)
         context.autosaveEnabled = false
@@ -135,19 +127,14 @@ struct BackupService {
                         latitude: item.latitude, longitude: item.longitude, isFavorite: item.isFavorite,
                         isVisited: item.isVisited, imageURL: item.imageURL, anitabiBangumiID: item.anitabiBangumiID,
                         anitabiPointID: item.anitabiPointID, sourceAnimeTitle: item.sourceAnimeTitle)
-                    spot.note = item.note
                     spot.photoData = item.photoData
-                    spot.referencePhotoData = item.referencePhotoData
                     spot.anitabiOrigin = item.anitabiOrigin
                     spot.anitabiOriginURL = item.anitabiOriginURL
                     context.insert(spot)
                     plan.spots.append(spot)
                     for record in item.logs {
-                        let log = VisitLog(date: record.date, notes: record.notes, spot: spot)
+                        let log = VisitLog(date: record.date, spot: spot)
                         log.id = record.id
-                        log.photoData = record.photoData
-                        log.referencePhotoData = record.referencePhotoData
-                        log.sourceAnimeTitleSnapshot = record.sourceAnimeTitleSnapshot
                         context.insert(log)
                         if !spot.visitLogs.contains(where: { $0 === log }) { spot.visitLogs.append(log) }
                     }
@@ -161,8 +148,24 @@ struct BackupService {
         }
     }
 
+    private func prepareRestore(_ archive: PilgrimageBackup) throws -> PilgrimageBackup {
+        var backup = archive
+        if backup.version == 1 {
+            for planIndex in backup.plans.indices {
+                for spotIndex in backup.plans[planIndex].spots.indices {
+                    backup.plans[planIndex].spots[spotIndex].logs = []
+                }
+            }
+        }
+        try validate(backup)
+        return backup
+    }
+
     private func validate(_ backup: PilgrimageBackup) throws {
-        guard backup.format == "SeichiTabi", backup.version == 1 else { throw BackupError.unsupportedFormat }
+        guard backup.format == "SeichiTabi",
+              backup.version == 1 || backup.version == PilgrimageBackup.currentVersion else {
+            throw BackupError.unsupportedFormat
+        }
         var planIDs = Set<UUID>()
         var logIDs = Set<UUID>()
         guard backup.createdAt.timeIntervalSinceReferenceDate.isFinite else { throw BackupError.invalidContents }

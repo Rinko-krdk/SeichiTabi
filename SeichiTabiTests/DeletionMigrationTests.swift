@@ -139,7 +139,9 @@ struct DeletionMigrationTests {
         try PlanStatusSaveService().save(.ongoing, for: pending, in: context)
         #expect(pending.status == .ongoing)
         // Save another visit using the new API, then reopen the migrated store.
-        try VisitLogSaveService().save(for: spot, date: visitDate, notes: "After migration", in: context)
+        spot.isVisited = false
+        let newVisitDate = visitDate.addingTimeInterval(60)
+        try VisitLogSaveService().save(for: spot, date: newVisitDate, in: context)
         let reopened = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url))
         let reader = ModelContext(reopened)
         let reloadedLogs = try reader.fetch(FetchDescriptor<VisitLog>())
@@ -147,7 +149,7 @@ struct DeletionMigrationTests {
         let original = try #require(reloadedLogs.first { $0.id == ids[2] })
         #expect(original.date == visitDate && original.notes == "A memory")
         #expect(original.spot.visitLogs.count == 2 && original.spot.isVisited)
-        #expect(reloadedLogs.contains { $0.notes == "After migration" })
+        #expect(reloadedLogs.contains { $0.date == newVisitDate && $0.notes == nil })
         let reloadedPlan = try #require(reader.fetch(FetchDescriptor<PilgrimagePlan>()).first { $0.id == ids[0] })
         #expect(reloadedPlan.status == .ongoing && reloadedPlan.spots.count == 1)
         #expect(reloadedPlan.spots.first === original.spot)

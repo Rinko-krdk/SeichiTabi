@@ -202,8 +202,8 @@ struct VisitLogMigrationTests {
             #expect(corrected.latitude == 91 && corrected.longitude == 0 && !corrected.isVisited && corrected.visitLogs.isEmpty)
             try SpotSaveService().update(corrected, with: SpotDraft(name: "Corrected", address: "Tokyo",
                 coordinate: SpotCoordinate(latitude: 0, longitude: 0), isFavorite: false, isVisited: false,
-                note: "New note", photoData: Data([1, 2, 3])), in: context)
-            try VisitLogSaveService().save(for: corrected, date: date, notes: "First visit", in: context)
+                photoData: Data([1, 2, 3])), in: context)
+            try VisitLogSaveService().save(for: corrected, date: date, in: context)
             let log = try #require(corrected.visitLogs.first)
             try PlanSaveService().update(pending, with: PlanDraft(name: "Renamed", destination: "Tokyo", date: date, note: "Updated"), in: context)
             return log.id
@@ -216,10 +216,10 @@ struct VisitLogMigrationTests {
             #expect(target.animeTitle == "Renamed" && target.note == "Updated" && target.status == .pending)
             let corrected = try #require(target.spots.first { $0.name == "Corrected" })
             #expect(corrected.latitude == 0 && corrected.longitude == 0 && corrected.isVisited)
-            #expect(corrected.note == "New note" && corrected.photoData == Data([1, 2, 3]))
+            #expect(corrected.note == nil && corrected.photoData == Data([1, 2, 3]))
             let log = try #require(corrected.visitLogs.first)
             #expect(corrected.visitLogs.count == 1 && log.id == logID && log.spot === corrected)
-            #expect(log.date == date && log.notes == "First visit")
+            #expect(log.date == date && log.notes == nil)
             if deletePlan { try PilgrimageDeleteService().delete(target, in: context) }
             else { try PilgrimageDeleteService().delete(corrected, from: target, in: context) }
         }
@@ -289,7 +289,9 @@ struct VisitLogMigrationTests {
         try PlanStatusSaveService().save(.ongoing, for: pending, in: context)
         #expect(pending.status == .ongoing)
         // Save another visit using the new API, then reopen the migrated store.
-        try VisitLogSaveService().save(for: spot, date: visitDate, notes: "After migration", in: context)
+        spot.isVisited = false
+        let newVisitDate = visitDate.addingTimeInterval(60)
+        try VisitLogSaveService().save(for: spot, date: newVisitDate, in: context)
         let reopened = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url))
         let reader = ModelContext(reopened)
         let reloadedLogs = try reader.fetch(FetchDescriptor<VisitLog>())
@@ -297,7 +299,7 @@ struct VisitLogMigrationTests {
         let original = try #require(reloadedLogs.first { $0.id == ids[2] })
         #expect(original.date == visitDate && original.notes == "A memory")
         #expect(original.spot.visitLogs.count == 2 && original.spot.isVisited)
-        #expect(reloadedLogs.contains { $0.notes == "After migration" })
+        #expect(reloadedLogs.contains { $0.date == newVisitDate && $0.notes == nil })
         let reloadedPlan = try #require(reader.fetch(FetchDescriptor<PilgrimagePlan>()).first { $0.id == ids[0] })
         #expect(reloadedPlan.status == .ongoing && reloadedPlan.spots.count == 1)
         #expect(reloadedPlan.spots.first === original.spot)

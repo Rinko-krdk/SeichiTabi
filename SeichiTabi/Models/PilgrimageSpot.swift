@@ -12,14 +12,14 @@ import SwiftData
 final class PilgrimageSpot {
     var name: String
     var address: String
-    var note: String?
+    var note: String? // Legacy storage, cleared by PilgrimageStore.
     var latitude: Double
     var longitude: Double
     var isFavorite: Bool
     var isVisited: Bool
     var imageURL: String?
     @Attribute(.externalStorage) var photoData: Data?
-    @Attribute(.externalStorage) var referencePhotoData: Data?
+    @Attribute(.externalStorage) var referencePhotoData: Data? // Legacy storage.
     var anitabiBangumiID: Int?
     var anitabiPointID: String?
     var sourceAnimeTitle: String?

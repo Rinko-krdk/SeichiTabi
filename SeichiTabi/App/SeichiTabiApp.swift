@@ -10,27 +10,39 @@ import SwiftData
 
 @main
 struct SeichiTabiApp: App {
-    var sharedModelContainer: ModelContainer = {
-        let schema = Schema([
-            PilgrimagePlan.self,
-            PilgrimageSpot.self,
-            VisitLog.self,
-        ])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
-        
-
-        do {
-            return try ModelContainer(for: schema, configurations: [modelConfiguration])
-        } catch {
-            fatalError("Could not create ModelContainer: \(error)")
-        }
-    }()
+    @State private var container: ModelContainer?
+    @State private var loadError: String?
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            Group {
+                if let container {
+                    ContentView().modelContainer(container)
+                } else if let loadError {
+                    ContentUnavailableView {
+                        Label("Couldn't Open Your Plans", systemImage: "externaldrive.badge.exclamationmark")
+                    } description: {
+                        Text(loadError)
+                    } actions: {
+                        Button("Retry", action: openStore)
+                    }
+                } else {
+                    ProgressView("Opening Plans…")
+                }
+            }
+            .task {
+                if container == nil && loadError == nil { openStore() }
+            }
         }
-        .modelContainer(sharedModelContainer)
+    }
+
+    private func openStore() {
+        do {
+            container = try PilgrimageStore.open()
+            loadError = nil
+        } catch {
+            loadError = error.localizedDescription
+        }
     }
 }
 

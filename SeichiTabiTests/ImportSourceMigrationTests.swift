@@ -125,7 +125,7 @@ struct ImportSourceMigrationTests {
         let result = try ImportedPlanSaveService().append([imported], to: plan, in: context)
         #expect(result.addedSpotCount == 1 && plan.spots.count == 2)
         let newSpot = try #require(plan.spots.first { $0.anitabiSourceKey != nil })
-        try VisitLogSaveService().save(for: newSpot, date: date, notes: "New memory", in: context)
+        try VisitLogSaveService().save(for: newSpot, date: date, in: context)
         let reopened = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url))
         let reader = ModelContext(reopened)
         let reloaded = try #require(reader.fetch(FetchDescriptor<PilgrimagePlan>()).first)

@@ -13,7 +13,6 @@ import SwiftData
 final class OngoingViewModel {
     private(set) var activePlanID: UUID?
     var isPilgrimageStarted: Bool { activePlanID != nil }
-    var checkInSpot: PilgrimageSpot?
     var errorMessage: String?
     private let statusSaver: PlanStatusSaveService
 
@@ -25,13 +24,11 @@ final class OngoingViewModel {
     func startPilgrimage(with plan: PilgrimagePlan?, in context: ModelContext) -> Bool {
         guard let plan, !plan.isCompleted, !plan.spots.isEmpty else { return false }
         guard save(.ongoing, for: plan, in: context) else { return false }
-        checkInSpot = nil
         activePlanID = plan.id
         return true
     }
 
     func stopPilgrimage() {
-        checkInSpot = nil
         activePlanID = nil
     }
 
@@ -59,9 +56,5 @@ final class OngoingViewModel {
             errorMessage = "Your plan couldn't be saved. Please try again.\n\(error.localizedDescription)"
             return false
         }
-    }
-
-    func checkIn(_ spot: PilgrimageSpot) {
-        checkInSpot = spot
     }
 }

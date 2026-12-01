@@ -4,11 +4,11 @@ This is maintained project state, not a session journal. Status is based on sour
 
 ## Product direction
 
-SeichiTabi helps anime pilgrims turn a list of places into a feasible day. The primary flow is **find places → set constraints → review and adjust the route → record visits**. Anitabi and Apple Maps support discovery and coordinate entry. Visit logs, photos and comparisons support the trip record. Further capture and camera-control work is a lower priority.
+SeichiTabi helps anime pilgrims turn a list of places into a feasible day. The primary flow is **find places → set constraints → review and adjust the route → check in**. Anitabi and Apple Maps support discovery and coordinate entry. One-tap check-in records the date and updates trip progress.
 
 ## Active Development — Single-day route planning
 
-The [offline prototype](../changes/route-planning-prototype.md) provides a shared itinerary evaluator, a greedy baseline and an exact solver for up to nine candidate stops. Host tests exercise directed travel times, wait and visit windows, required stops, and solver limits. App integration is the next milestone.
+The [offline prototype](../changes/route-planning-prototype.md) provides a shared itinerary evaluator, a greedy baseline and an exact solver for up to nine candidate stops. The [interaction specification](../changes/route-planning-interaction.md) defines inputs, the itinerary timeline, editing and feedback. The documented waiting, omitted-stop, recalculation, no-route and missing-estimate scenarios passed against a fixed matrix in host tests. The App interface remains future integration work.
 
 1. **Define and edit the inputs.** Add a planning flow for an existing plan. Use its trip date, set an itinerary time zone and daily start and end times, and choose start and finish locations. Each stop can be required or optional and can specify a visit window and expected duration. Review existing plans and the backup format before choosing how to persist constraints.
 2. **Show an understandable itinerary.** Connect the prototype to the app using a fixed travel-time matrix first. Show stop order, estimated arrivals, waiting and visits. Explain timing conflicts and omitted stops where the inputs support an explanation. Report separately when the solver has confirmed infeasibility and when it has only failed to find a route.
@@ -20,12 +20,13 @@ For acceptance, a user can build and revise a single-day itinerary, see where re
 
 - Repository audit: Debug simulator build passed on Xcode 27.0; the template `SeichiTabiTests/example()` ran successfully on an iOS 26.5 simulator. This verifies toolchain/test entry, not business behavior. UI tests and coverage measurement were not run.
 
-- Visit Log entry/save checks: Debug simulator build passed on Xcode 27.0; VisitLogTests passed on iPhone 17 Pro / iOS 26.5 (4 test functions, 7 parameter-expanded cases). Coverage includes selection/cancellation state, field persistence and progress, four failure/retry combinations, and reopening an isolated disk store. Interactive UI and legacy-store compatibility are not verified.
+- Historical Visit Log form checks: Debug simulator build passed on Xcode 27.0; VisitLogTests passed on iPhone 17 Pro / iOS 26.5 (4 test functions, 7 parameter-expanded cases). The form was subsequently replaced by one-tap check-in.
 
 - Workflow migration: repository instructions, README, architecture and roadmap consolidated; global Daily Starter/Wrap-up Skills installed and statically validated. Documentation links, source/staging preservation and self-run session-output checks passed. Daily Starter discovery and execution were confirmed in a fresh session; fresh-session Wrap-up execution remains unverified.
 
 ## Implemented but requiring verification
 
+- [Spot and check-in simplification](../changes/spot-check-in-simplification.md): generic iOS build-for-testing passed. The macOS host run passed 116 tests across 21 suites, including cleanup and retry on a saved old store, direct pre-VisitLog upgrade, v1 restore, v2 backup round-trip, duplicate check-in prevention and reopening. iOS store upgrade, check-in, error presentation and restore UI remain developer acceptance work.
 - Settings tab with a persisted System/Light/Dark appearance preference, applied at the shared app root. Generic iOS Simulator-target build passed without launching Simulator; switching between all options, following device appearance, sheet presentation, relaunch retention and large-text/iPad layouts remain developer-run.
 - Plan creation/deletion and completion/reopening; spot creation/editing/deletion; favorites and visited flags.
 - Ongoing plan selection, dashboard progress, start/end actions; completed-plan history and search.
@@ -35,7 +36,7 @@ For acceptance, a user can build and revise a single-day itinerary, see where re
 
 ## Supporting workflow — Visit photos and comparisons
 
-Current workflow: the user manually opens the standalone iPhone Camera, returns to Add Visit Log, and chooses a photo from the library for comparison and explicit save. The app does not automatically open Camera. The AVFoundation implementation, tests and stored preferences remain, with its entry and overlay-only settings hidden. The unused system camera picker implementation was removed. No SwiftData schema changes. Developer acceptance remains pending for app switching, cancelled/failed selection, photo comparison, save/relaunch and reference snapshots. Entries below describe previous implementations and historical checks.
+Historical milestone. The [Spot and check-in simplification](../changes/spot-check-in-simplification.md) supersedes these flows. Entries below preserve prior implementation and verification records.
 
 Tap-to-focus state fix: explicit manual focus is tracked separately from the device’s locked focus mode, which can also result from one-shot autofocus. Generic simulator-target build-for-testing passed without running Simulator; 100 macOS host test functions across 19 suites passed, including repeated automatic-focus eligibility and manual/reset transitions. Device testing remains pending for repeated taps, automatic and manual focus transitions, reference visible/hidden, orientations and actual focus results.
 
@@ -161,6 +162,8 @@ Next actions: collect developer test results and address concrete issues, collec
 
 ## Supporting workflow — Text and date Visit Logs
 
+Historical milestone. The current flow uses [one-tap check-in](../changes/spot-check-in-simplification.md).
+
 Check-in connects to the selected spot's editor and explicitly saves date and notes with failure recovery, visible error feedback and retry. Cancel paths only dismiss the editor. Save failure restores the original visited flag and removes the new log while preserving existing logs and unrelated pending changes. Saved logs now appear read-only in the existing spot editor; display acceptance and the remaining data-integrity work are pending.
 
 Automated verification covers selection/cancellation state, save/reload and progress, failure/retry with and without prior logs and visited status, and isolated disk-store reopening. It does not exercise the actual Cancel button, swipe dismissal, fresh drafts, error alerts or visual progress updates. Interactive checks remain pending developer testing. Going forward, the developer owns manual Simulator/device checks; agents do not request Simulator access or run Simulator-dependent tests unless explicitly requested (see AGENTS).
@@ -195,9 +198,9 @@ Acceptance: meaningful automated tests pass, invalid coordinates cannot be saved
 
 ### 1.0 acceptance and later work
 
-A user can add places, enter constraints, generate and revise a single-day itinerary, and understand conflicts or missing estimates. Plan and visit data survive relaunch and supported upgrades. Verify a clean-checkout build and the main flows on device. Date and notes provide a lightweight visit record.
+A user can add places, enter constraints, generate and revise a single-day itinerary, and understand conflicts or missing estimates. Plan data and current check-ins survive relaunch; supported upgrades preserve the plan, spot and progress fields listed in the active change. Verify a clean-checkout build and the main flows on device.
 
-Later candidates include multi-day planning, independent anime/site organization, user location and nearby detection, location reminders, reusable templates, cloud sync, achievements, social features and Android. Camera refinements follow the core planning milestone.
+Later candidates include multi-day planning, independent anime/site organization, user location and nearby detection, location reminders, reusable templates, cloud sync, achievements, social features and Android.
 
 ## Known bugs and technical debt
 

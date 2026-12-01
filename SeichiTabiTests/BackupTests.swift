@@ -19,17 +19,13 @@ struct BackupTests {
         let spot = PilgrimageSpot(name: "Station", address: "Address", latitude: 35.5, longitude: 139.5,
             isFavorite: true, isVisited: false, imageURL: "https://example.com/image",
             anitabiBangumiID: 7, anitabiPointID: "point", sourceAnimeTitle: "Work")
-        spot.note = ""
         spot.photoData = Data(repeating: 11, count: 300_000)
-        spot.referencePhotoData = Data(repeating: 22, count: 300_001)
         spot.anitabiOrigin = "Origin"
         spot.anitabiOriginURL = "https://example.com/source"
-        let log = VisitLog(date: date, notes: "Memory", spot: spot)
-        log.photoData = Data(repeating: 33, count: 300_002)
-        log.referencePhotoData = Data(repeating: 44, count: 300_003)
-        log.sourceAnimeTitleSnapshot = "Original Work"
-        let textLog = VisitLog(date: date.addingTimeInterval(1), spot: spot)
-        spot.visitLogs = [log, textLog]
+        spot.visitLogs = [
+            VisitLog(date: date, spot: spot),
+            VisitLog(date: date.addingTimeInterval(1), spot: spot)
+        ]
         let legacy = PilgrimageSpot(name: "Legacy", address: "", latitude: 100, longitude: 200, isVisited: true)
         plan.spots = [spot, legacy]
         context.insert(plan)
@@ -48,6 +44,7 @@ struct BackupTests {
         let original = try fixture(in: sourceContext)
         let service = BackupService()
         let backup = try service.decode(service.export(from: sourceContext))
+        #expect(backup.version == 2)
         #expect(backup.plans.count == 3 && backup.spotCount == 2 && backup.logCount == 2)
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -72,20 +69,18 @@ struct BackupTests {
             #expect(plans.first { $0.animeTitle == "Pending" }?.status == .pending)
             let spot = try #require(plan.spots.first { $0.name == "Station" })
             let sourceSpot = try #require(original.spots.first { $0.name == "Station" })
-            #expect(spot.address == sourceSpot.address && spot.note == "")
+            #expect(spot.address == sourceSpot.address && spot.note == nil)
             #expect(spot.latitude == 35.5 && spot.longitude == 139.5 && spot.isFavorite && !spot.isVisited)
             #expect(spot.imageURL == sourceSpot.imageURL && spot.photoData == sourceSpot.photoData)
-            #expect(spot.referencePhotoData == sourceSpot.referencePhotoData)
+            #expect(spot.referencePhotoData == nil)
             #expect(spot.anitabiBangumiID == 7 && spot.anitabiPointID == "point" && spot.sourceAnimeTitle == "Work")
             #expect(spot.anitabiOrigin == "Origin" && spot.anitabiOriginURL == "https://example.com/source")
             #expect(spot.visitLogs.count == 2 && spot.visitLogs.allSatisfy { $0.spot === spot })
-            let log = try #require(spot.visitLogs.first { $0.notes == "Memory" })
-            let sourceLog = try #require(sourceSpot.visitLogs.first { $0.notes == "Memory" })
-            #expect(log.id == sourceLog.id && log.date == sourceLog.date)
-            #expect(log.photoData == sourceLog.photoData && log.referencePhotoData == sourceLog.referencePhotoData)
-            #expect(log.sourceAnimeTitleSnapshot == "Original Work")
-            let textLog = try #require(spot.visitLogs.first { $0.notes == nil })
-            #expect(textLog.photoData == nil && textLog.referencePhotoData == nil && textLog.sourceAnimeTitleSnapshot == nil)
+            for sourceLog in sourceSpot.visitLogs {
+                let log = try #require(spot.visitLogs.first { $0.id == sourceLog.id })
+                #expect(log.date == sourceLog.date && log.notes == nil)
+                #expect(log.photoData == nil && log.referencePhotoData == nil && log.sourceAnimeTitleSnapshot == nil)
+            }
             let legacy = try #require(plan.spots.first { $0.name == "Legacy" })
             #expect(legacy.latitude == 100 && legacy.longitude == 200 && legacy.isVisited && legacy.visitLogs.isEmpty)
             #expect(legacy.note == nil && legacy.photoData == nil && legacy.referencePhotoData == nil)
@@ -102,6 +97,44 @@ struct BackupTests {
         #expect(try finalReader.fetchCount(FetchDescriptor<VisitLog>()) == 0)
         #expect(try finalReader.fetchCount(FetchDescriptor<PilgrimageSpot>()) == (deletePlan ? 0 : 1))
         #expect(try finalReader.fetchCount(FetchDescriptor<PilgrimagePlan>()) == (deletePlan ? 2 : 3))
+    }
+
+    @Test func legacyArchiveRestoresPlansWithoutRetiredData() throws {
+        let source = try memoryStore()
+        let context = ModelContext(source)
+        let original = try fixture(in: context)
+        let service = BackupService()
+        // The previous format used the same plan keys and these extra spot and visit fields.
+        var json = try #require(JSONSerialization.jsonObject(with: service.export(from: context)) as? [String: Any])
+        var plans = try #require(json["plans"] as? [[String: Any]])
+        let index = try #require(plans.firstIndex { ($0["animeTitle"] as? String) == original.animeTitle })
+        var spots = try #require(plans[index]["spots"] as? [[String: Any]])
+        let stationIndex = try #require(spots.firstIndex { ($0["name"] as? String) == "Station" })
+        var visits = try #require(spots[stationIndex]["logs"] as? [[String: Any]])
+        visits[0]["notes"] = "Retired visit note"
+        visits[0]["photoData"] = Data([1]).base64EncodedString()
+        visits[0]["referencePhotoData"] = Data([2]).base64EncodedString()
+        visits[0]["sourceAnimeTitleSnapshot"] = "Retired snapshot title"
+        spots[stationIndex]["logs"] = visits
+        spots[stationIndex]["note"] = "Retired spot note"
+        spots[stationIndex]["referencePhotoData"] = Data([3]).base64EncodedString()
+        plans[index]["spots"] = spots
+        json["plans"] = plans
+        json["version"] = 1
+
+        let archive = try service.decode(JSONSerialization.data(withJSONObject: json))
+        #expect(archive.version == 1 && archive.logCount == 0)
+        let destination = try memoryStore()
+        let result = try service.restore(archive, into: destination)
+        #expect(result.added == 3 && result.skipped == 0)
+        let reader = ModelContext(destination)
+        let restored = try #require(reader.fetch(FetchDescriptor<PilgrimagePlan>()).first { $0.id == original.id })
+        #expect(restored.note == original.note && restored.isCompleted)
+        let station = try #require(restored.spots.first { $0.name == "Station" })
+        #expect(station.note == nil && station.referencePhotoData == nil)
+        #expect(station.photoData == Data(repeating: 11, count: 300_000) && station.anitabiPointID == "point")
+        #expect(restored.spots.first { $0.name == "Legacy" }?.isVisited == true)
+        #expect(try reader.fetchCount(FetchDescriptor<VisitLog>()) == 0)
     }
 
     @Test func failedRestoreRollsBackOnlyImportAndRetryWorks() throws {
@@ -141,7 +174,7 @@ struct BackupTests {
         let target = try memoryStore()
         #expect(throws: (any Error).self) { try service.decode(Data("invalid".utf8)) }
         var invalid = archive
-        invalid.version = 2
+        invalid.version = 3
         #expect(throws: BackupError.unsupportedFormat) { try service.restore(invalid, into: target) }
         invalid = archive
         invalid.format = "Other App"

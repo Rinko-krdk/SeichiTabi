@@ -39,7 +39,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Backup & Restore")
                 } footer: {
-                    Text("Includes plans, spots, visit logs, photos and camera references. Restore adds missing plans; a plan with an existing ID is skipped in full, including any missing spots or records. Existing data is never replaced. App preferences are not included. Backup files contain your personal data and photos; choose where to store or share them.")
+                    Text("Includes plans, spots, spot photos and check-in dates. Restore adds missing plans and skips plans already on this device. App preferences stay on this device.")
                 }
                 Section {
                     Picker("Map Style", selection: $mapStyle) {
@@ -93,7 +93,11 @@ struct SettingsView: View {
             }
             Button("Cancel", role: .cancel) { pendingBackup = nil }
         } message: { backup in
-            Text("Backup contains \(backup.plans.count) plans, \(backup.spotCount) spots and \(backup.logCount) visit logs. Existing plan IDs will be skipped in full; current data won't be overwritten.")
+            if backup.version == 1 {
+                Text("This older backup can add \(backup.plans.count) plans and \(backup.spotCount) spots. Old spot notes, camera references and visit records are excluded. Plans already on this device are skipped.")
+            } else {
+                Text("Backup contains \(backup.plans.count) plans, \(backup.spotCount) spots and \(backup.logCount) check-ins. Plans already on this device are skipped.")
+            }
         }
         .alert("Backup & Restore", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("OK") { message = nil }
@@ -151,16 +155,14 @@ private struct UserGuideView: View {
             Section("Plan a Trip") {
                 Text("Create a plan in Home, then add spots using an Apple Maps place link or decimal coordinates. Save each form to keep your changes.")
             }
-            Section("Camera & Visit Logs") {
-                Text("Save a Camera Reference in an unvisited spot's editor. In Add Visit Log, view the reference, then open the iPhone Camera from Control Center or the Home Screen. Return here and choose your photo from the library to compare and save. Saving the log marks the spot visited; further visits do not increase spot progress.")
-                Text("Visited spots hide Photo and Camera Reference editing. Turn off Visited to edit them; hiding them doesn't delete saved images. Existing visit logs retain their own reference snapshots.")
-                Text("Tap a saved visit photo to view or share a comparison when a reference snapshot is available. Camera access can be managed in the device's Settings app.")
+            Section("Spot Check-in") {
+                Text("In Ongoing, tap Check In to record the date and mark a spot visited. Open the spot to see its check-in dates. You can also change Visited in the spot editor independently of its records.")
             }
             Section("Ongoing & History") {
                 Text("Start or resume a plan in Ongoing. Stop returns to Ready without erasing progress. Complete a plan to move it to History; you can reopen it from Plan Detail.")
             }
             Section("Back Up Your Data") {
-                Text("Export a backup to Files and keep it somewhere safe. It includes saved photos and reference snapshots, so files can be large. Restore adds only plans whose IDs aren't already present. It doesn't merge missing records into an existing plan or revert changes. Appearance, camera and map preferences aren't included.")
+                Text("Export a backup to Files. It includes spot photos and check-in dates. Restoring an older backup keeps the plans and spots, including their visited status, and excludes retired spot notes, camera references and visit records.")
             }
         }
         .navigationTitle("User Guide")

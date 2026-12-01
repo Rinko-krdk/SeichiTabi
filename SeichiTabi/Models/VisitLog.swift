@@ -12,6 +12,7 @@ import SwiftData
 final class VisitLog {
     var id: UUID
     var date: Date
+    // Legacy storage. Store cleanup deletes every pre-upgrade visit; check-in writes only the date.
     var notes: String?
     var spot: PilgrimageSpot
     @Attribute(.externalStorage) var photoData: Data?

@@ -123,7 +123,7 @@ struct SpotPhotoTests {
         #expect(spot.anitabiBangumiID == 7 && spot.imageURL == "https://example.com/old.jpg")
         // Exercise external binary storage with a payload larger than an inline thumbnail.
         let data = Data(repeating: 47, count: 300_000)
-        let draft = SpotDraft(name: spot.name, address: spot.address, coordinate: SpotCoordinate(latitude: 35, longitude: 139), isFavorite: false, isVisited: true, note: spot.note, photoData: data)
+        let draft = SpotDraft(name: spot.name, address: spot.address, coordinate: SpotCoordinate(latitude: 35, longitude: 139), isFavorite: false, isVisited: true, photoData: data)
         try SpotSaveService().update(spot, with: draft, in: context)
         let reopened = try ModelContainer(for: schema, configurations: ModelConfiguration(url: url))
         let reader = ModelContext(reopened)
@@ -380,18 +380,17 @@ extension SpotPhotoTests {
             #expect(oldLog.id == oldID && oldLog.notes == "Original log")
             #expect(oldLog.photoData == nil && oldLog.referencePhotoData == nil && oldLog.sourceAnimeTitleSnapshot == nil)
             #expect(spot.photoData == oldPhoto && spot.referencePhotoData == nil && spot.isVisited)
-            var draft = SpotDraft(name: spot.name, address: spot.address,
-                                  coordinate: SpotCoordinate(latitude: 35, longitude: 139),
-                                  isFavorite: false, isVisited: true, photoData: oldPhoto, referencePhotoData: reference)
-            try SpotSaveService().update(spot, with: draft, in: context)
-            let snapshot = VisitPhotoDraft(photoData: visit, referencePhotoData: spot.referencePhotoData,
-                                           sourceAnimeTitle: spot.sourceAnimeTitle)
-            try VisitLogSaveService().save(for: spot, date: .now, notes: "Photo visit", in: context, photo: snapshot)
-            // Replacing the live reference/title must never update existing record snapshots.
-            draft.referencePhotoData = Data([99])
-            try SpotSaveService().update(spot, with: draft, in: context)
+            // Seed the retired feature directly to verify its historical disk layout and cascade.
+            let photoLog = VisitLog(date: .now, notes: "Photo visit", spot: spot)
+            photoLog.photoData = visit
+            photoLog.referencePhotoData = reference
+            photoLog.sourceAnimeTitleSnapshot = spot.sourceAnimeTitle
+            let textLog = VisitLog(date: .now, notes: "Text revisit", spot: spot)
+            context.insert(photoLog)
+            context.insert(textLog)
+            spot.visitLogs = [oldLog, photoLog, textLog]
+            spot.referencePhotoData = Data([99])
             spot.sourceAnimeTitle = "New Anime"
-            try VisitLogSaveService().save(for: spot, date: .now, notes: "Text revisit", in: context)
             #expect(plan.spots.filter(\.isVisited).count == 1 && spot.visitLogs.count == 3)
             let survivor = PilgrimagePlan(animeTitle: "Keep", destination: "Kyoto", date: .now)
             survivor.spots = [PilgrimageSpot(name: "Keep", address: "Kyoto", latitude: 34, longitude: 135)]
@@ -415,36 +414,6 @@ extension SpotPhotoTests {
         #expect(try reader.fetchCount(FetchDescriptor<VisitLog>()) == 0)
         #expect(try reader.fetchCount(FetchDescriptor<PilgrimageSpot>()) == 1)
         #expect(try reader.fetchCount(FetchDescriptor<PilgrimagePlan>()) == (deletePlan ? 1 : 2))
-    }
-
-    @Test func referenceSaveFailureRestoresExistingPhotoAndUnrelatedEdits() throws {
-        enum Failure: Error { case simulated }
-        let store = try ModelContainer(for: PilgrimagePlan.self, PilgrimageSpot.self, VisitLog.self,
-                                       configurations: ModelConfiguration(isStoredInMemoryOnly: true))
-        let context = ModelContext(store)
-        context.autosaveEnabled = false
-        let plan = PilgrimagePlan(animeTitle: "Trip", destination: "Tokyo", date: .now)
-        context.insert(plan)
-        let original = SpotDraft(name: "Place", address: "Tokyo", coordinate: SpotCoordinate(latitude: 35, longitude: 139),
-                                 isFavorite: false, isVisited: false, photoData: Data([1]), referencePhotoData: Data([2]))
-        let failing = SpotSaveService(persist: { _ in throw Failure.simulated })
-        #expect(throws: Failure.self) { try failing.add(original, to: plan, in: context) }
-        #expect(plan.spots.isEmpty)
-        try SpotSaveService().add(original, to: plan, in: context)
-        let spot = try #require(plan.spots.first)
-        plan.note = "Unrelated pending edit"
-        var replacement = original
-        replacement.referencePhotoData = Data([3])
-        #expect(throws: Failure.self) { try failing.update(spot, with: replacement, in: context) }
-        #expect(spot.referencePhotoData == Data([2]) && spot.photoData == Data([1]))
-        #expect(plan.note == "Unrelated pending edit")
-        try SpotSaveService().update(spot, with: replacement, in: context)
-        replacement.referencePhotoData = nil
-        #expect(throws: Failure.self) { try failing.update(spot, with: replacement, in: context) }
-        #expect(spot.referencePhotoData == Data([3]))
-        try SpotSaveService().update(spot, with: replacement, in: context)
-        let loaded = try #require(ModelContext(store).fetch(FetchDescriptor<PilgrimageSpot>()).first)
-        #expect(loaded.referencePhotoData == nil && loaded.photoData == Data([1]))
     }
 
     @Test func comparisonPreservesRatiosAndReferenceAboveVisit() throws {

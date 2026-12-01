@@ -25,11 +25,11 @@ class PreviewSampleData {
             if hasLogs {
                 let date = Date(timeIntervalSince1970: 1_780_000_000)
                 let logs = [
-                    VisitLog(date: date.addingTimeInterval(-86400), notes: "An earlier visit.", spot: spot),
-                    VisitLog(date: date, notes: "Returned to the station after walking through the neighborhood.\n\nThe evening light matched the scene beautifully. We stopped to compare the reference and wrote down the details to remember for another trip.", spot: spot),
-                    VisitLog(date: date, notes: nil, spot: spot),
-                    VisitLog(date: date.addingTimeInterval(-172800), notes: " \n ", spot: spot),
-                    VisitLog(date: date.addingTimeInterval(-259200), notes: "", spot: spot)
+                    VisitLog(date: date.addingTimeInterval(-86400), spot: spot),
+                    VisitLog(date: date, spot: spot),
+                    VisitLog(date: date, spot: spot),
+                    VisitLog(date: date.addingTimeInterval(-172800), spot: spot),
+                    VisitLog(date: date.addingTimeInterval(-259200), spot: spot)
                 ]
                 for log in logs {
                     context.insert(log)

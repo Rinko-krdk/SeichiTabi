@@ -13,6 +13,7 @@ struct ActivePilgrimageDashboard: View {
     let plan: PilgrimagePlan
     @State private var showMap = false
     @State private var confirmCompletion = false
+    @State private var checkInError: String?
 
     private var totalCount: Int {
         plan.spots.count
@@ -77,6 +78,7 @@ struct ActivePilgrimageDashboard: View {
         } message: {
             Text("This plan will move to History, even if some spots haven't been visited.")
         }
+        .operationError("Couldn't Check In", message: $checkInError)
         .fullScreenCover(isPresented: $showMap) {
             NavigationStack {
                 PlanMapDetailView(spots: plan.spots, showsVisitStatus: true)
@@ -150,13 +152,19 @@ struct ActivePilgrimageDashboard: View {
 
                     Spacer()
 
-                    Button {
-                        viewModel.checkIn(spot)
-                    } label: {
-                        Image(systemName: spot.isVisited ? "plus.circle" : "circle")
-                            .frame(minWidth: 44, minHeight: 44)
+                    if !spot.isVisited {
+                        Button {
+                            do {
+                                try VisitLogSaveService().save(for: spot, in: modelContext)
+                            } catch {
+                                checkInError = "Please tap Check In to try again.\n\(error.localizedDescription)"
+                            }
+                        } label: {
+                            Text("Check In")
+                                .frame(minHeight: 44)
+                        }
+                        .accessibilityLabel("Check in: \(spot.name)")
                     }
-                    .accessibilityLabel(spot.isVisited ? "Add another visit: \(spot.name)" : "Check in: \(spot.name)")
                 }
                 .padding()
                 .background(Color(.systemBackground))

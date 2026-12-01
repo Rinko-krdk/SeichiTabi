@@ -1,12 +1,12 @@
 # SeichiTabi
 
-SeichiTabi is an iOS anime pilgrimage planner. Find places connected to a work, decide which stops matter and when they can be visited, and plan a route that fits the day. Visit logs and photos help remember the trip afterward.
+SeichiTabi is an iOS anime pilgrimage planner. Find places connected to a work, decide which stops matter and when they can be visited, and plan a route that fits the day. Check-in dates help track visits during the trip.
 
-The next milestone is **single-day route planning** with required and optional stops, visit windows, stop durations, and a start and finish. The [offline prototype](changes/route-planning-prototype.md) is testable today. Constraint editing, real travel estimates and itinerary results are upcoming app work. The [roadmap](docs/ROADMAP.md#active-development--single-day-route-planning) defines the integration priorities and acceptance criteria.
+The next milestone is **single-day route planning** with required and optional stops, visit windows, stop durations, and a start and finish. The [offline prototype](changes/route-planning-prototype.md) is testable today. The [interaction specification](changes/route-planning-interaction.md) defines constraint editing and the itinerary view using a fixed travel-time sample. App integration and real travel estimates are upcoming work. The [roadmap](docs/ROADMAP.md#active-development--single-day-route-planning) defines the integration priorities and acceptance criteria.
 
 ## Current capabilities
 
-Source includes plan creation/deletion and completion status, spot creation/editing/deletion, favorite/visited flags, plan and spot maps, ongoing dashboards, completed-plan history/search, and imported-spot remote images. These flows still need business-level verification. Visit Log stores date and notes without a rating, and supports entry, cancellation and explicit saving with error feedback and retry. Saved logs are displayed read-only in the spot editor, reached through plan detail from Home or History; display acceptance remains developer-run. See ROADMAP for remaining work and verification limits. Photo library selection, visit photos and comparison export are implemented with developer device acceptance pending; location detection and reusable templates are not implemented.
+Create and manage plans and spots, mark favorites and visits, check the map, and revisit completed plans in History. Spot photos can be picked from the photo library, and imported Anitabi spots can show attributed remote images.
 
 Ongoing now has a scrollable Ready page, persistent pending/ongoing/completed plan states, Stop/Resume and confirmed completion. Multiple plans can remain ongoing; reopening the app returns to Ready. The active dashboard includes a map with visit-status markers and an expanded view. Spot entry supports pasted Apple Maps place links and manual decimal coordinates before explicitly saving. Open Apple Maps, select a place or dropped pin, share/copy the link and paste it in Add Spot. Plan and spot maps exclude invalid coordinates. Plan/spot deletion explicitly saves and cascades through visit logs, with visible failure feedback and targeted recovery. UI acceptance remains developer-run.
 
@@ -18,13 +18,15 @@ Plan creation and metadata editing are documented in the [behavior specification
 
 The **Settings** tab includes an **Appearance** section with System, Light and Dark options. Changes apply across the app and are saved automatically; System is the default. Interactive appearance and relaunch checks remain developer-run.
 
-Settings also provides **Backup & Restore**, **Maps**, and **About & Help**, in that order. Export a versioned JSON file through Files to retain plans, spots, visit logs, images and reference snapshots. Restore previews counts and asks for confirmation, then adds only plans whose IDs are absent locally; existing plan IDs are skipped in full (no merging or replacement). Preferences are excluded. Invalid files, unsupported versions, duplicate IDs, conflicting record IDs and nonfinite coordinates fail visibly without adding data. Finite legacy out-of-range coordinates are retained for correction. Backups include personal photos and can be large; they are not encrypted by the app.
+Settings also provides **Backup & Restore**, **Maps**, and **About & Help**, in that order. Export a versioned JSON file through Files to retain plans, spots, spot photos and check-in dates. Restore previews counts and asks for confirmation, then adds only plans whose IDs are absent locally; existing plan IDs are skipped in full (no merging or replacement). Preferences are excluded. Invalid files, unsupported versions, duplicate IDs, conflicting record IDs and nonfinite coordinates fail visibly without adding data. Finite legacy out-of-range coordinates are retained for correction. Backups include personal photos and can be large; they are not encrypted by the app.
 
-Map settings select Standard/Satellite and whether visited spots appear on multi-spot maps, including previews and expanded maps. Individual spot maps always show their spot. Lists and progress are unchanged. About & Help shows the bundle version/build, a local user guide and a GitHub issue link with a prefilled feedback template for Rinko-krdk/SeichiTabi. File-provider, share-sheet, camera, appearance and iOS restore acceptance remain developer-run.
+Map settings select Standard/Satellite and whether visited spots appear on multi-spot maps, including previews and expanded maps. Individual spot maps always show their spot. Lists and progress are unchanged. About & Help shows the bundle version/build, a local user guide and a GitHub issue link with a prefilled feedback template for Rinko-krdk/SeichiTabi. File-provider, appearance and iOS restore acceptance remain developer-run.
 
-## Visit records and optional photos
+## Check-ins and upgrades
 
-Use **Add Visit Log** or check in from Ongoing to save a visit with a date and optional notes or photo. A saved Camera Reference can be paired with a photo selected from the library and shared as a comparison from the saved record. Photo selection, app switching and sharing still need device acceptance. See the [photo workflow](docs/ARCHITECTURE.md#camera-reference-snapshots-and-comparison-export) for details.
+In Ongoing, tap **Check In** on an unvisited spot to record the current date and update progress. Open the spot to see its check-in dates. The **Visited** toggle in Edit Spot is independent of the date list.
+
+This upgrade deletes old spot notes, camera references and all old visit records from the app's database, including their dates and photos. Plan notes, ordinary spot photos and visited status are preserved. Restoring a v1 backup also omits the retired data. Backups exported as v2 retain new check-ins. See the [Spot and check-in change](changes/spot-check-in-simplification.md) for rollout and verification.
 
 ## Environment
 

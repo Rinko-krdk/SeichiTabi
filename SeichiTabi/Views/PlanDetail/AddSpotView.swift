@@ -21,11 +21,8 @@ struct AddSpotView: View {
     @State private var latitude = ""
     @State private var longitude = ""
     @State private var isFavorite = false
-    @State private var note = ""
     @State private var photoData: Data?
     @State private var isLoadingPhoto = false
-    @State private var referencePhotoData: Data?
-    @State private var isLoadingReference = false
     @Environment(\.openURL) private var openURL
     @State private var mapsLink = ""
     @State private var isImporting = false
@@ -55,8 +52,8 @@ struct AddSpotView: View {
     private func save() {
         guard let coordinate, canSave else { return }
         let draft = SpotDraft(name: name, address: address, coordinate: coordinate,
-                              isFavorite: isFavorite, isVisited: false, note: note.isEmpty ? nil : note,
-                              photoData: photoData, referencePhotoData: referencePhotoData, anitabiSource: candidate?.source)
+                              isFavorite: isFavorite, isVisited: false,
+                              photoData: photoData, anitabiSource: candidate?.source)
         do {
             try SpotSaveService().add(draft, to: plan, in: modelContext)
             if let onSaved { onSaved() } else { dismiss() }
@@ -109,7 +106,6 @@ struct AddSpotView: View {
             Section("Spot") {
                 TextField("Name", text: $name)
                 TextField("Address", text: $address)
-                TextField("Note", text: $note, axis: .vertical)
                 Button {
                     isFavorite.toggle()
                 } label: {
@@ -125,7 +121,6 @@ struct AddSpotView: View {
                 .buttonStyle(.plain)
             }
             SpotPhotoPicker(photoData: $photoData, isLoading: $isLoadingPhoto)
-            SpotPhotoPicker(photoData: $referencePhotoData, isLoading: $isLoadingReference, title: "Camera Reference")
             CoordinateFields(latitude: $latitude, longitude: $longitude)
             if candidate != nil, let coordinate {
                 Section("Map") {
@@ -136,7 +131,7 @@ struct AddSpotView: View {
             }
             Section {
                 Button("Save", action: save)
-                    .disabled(!canSave || isImporting || isLoadingPhoto || isLoadingReference)
+                    .disabled(!canSave || isImporting || isLoadingPhoto)
             }
         }
         .onChange(of: mapsLink) { importID = UUID(); isImporting = false; importError = nil }

@@ -7,9 +7,7 @@ struct SpotDraft {
     var coordinate: SpotCoordinate
     var isFavorite: Bool
     var isVisited: Bool
-    var note: String? = nil
     var photoData: Data? = nil
-    var referencePhotoData: Data? = nil
     var anitabiSource: AnitabiSpotSource? = nil
 }
 
@@ -53,9 +51,7 @@ struct SpotSaveService {
                                   anitabiPointID: source?.key.pointID, sourceAnimeTitle: source?.workTitle)
         spot.anitabiOrigin = source?.origin
         spot.anitabiOriginURL = source?.originURL?.absoluteString
-        spot.note = draft.note
         spot.photoData = draft.photoData
-        spot.referencePhotoData = draft.referencePhotoData
         context.insert(spot)
         plan.spots.append(spot)
         do { try persist(context) } catch {
@@ -69,7 +65,7 @@ struct SpotSaveService {
         try validate(draft)
         let original = SpotDraft(name: spot.name, address: spot.address,
                                  coordinate: SpotCoordinate(latitude: spot.latitude, longitude: spot.longitude),
-                                 isFavorite: spot.isFavorite, isVisited: spot.isVisited, note: spot.note, photoData: spot.photoData, referencePhotoData: spot.referencePhotoData)
+                                 isFavorite: spot.isFavorite, isVisited: spot.isVisited, photoData: spot.photoData)
         apply(draft, to: spot)
         do { try persist(context) } catch {
             apply(original, to: spot)
@@ -84,10 +80,8 @@ struct SpotSaveService {
 
     private func apply(_ draft: SpotDraft, to spot: PilgrimageSpot) {
         spot.photoData = draft.photoData
-        spot.referencePhotoData = draft.referencePhotoData
         spot.name = draft.name
         spot.address = draft.address
-        spot.note = draft.note
         spot.latitude = draft.coordinate.latitude
         spot.longitude = draft.coordinate.longitude
         spot.isFavorite = draft.isFavorite

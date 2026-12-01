@@ -6,6 +6,41 @@ struct RoutePlanningTests {
     private typealias Outcome = RoutePlanner.Outcome
     private typealias Matrix = [String: [String: Problem.TravelTime]]
 
+    @Test func interactionExampleWaitsOmitsAStopAndReplans() throws {
+        // Matches the fixed sample in changes/route-planning-interaction.md.
+        let travel: Matrix = [
+            "S": ["A": .minutes(10), "B": .minutes(18), "F": .minutes(20)],
+            "A": ["S": .minutes(11), "B": .minutes(8), "F": .minutes(12)],
+            "B": ["S": .minutes(17), "A": .minutes(20), "F": .minutes(10)],
+            "F": ["S": .minutes(20), "A": .minutes(13), "B": .minutes(11)]
+        ]
+        let required = Problem.Stop(id: "A", window: .init(opensAt: 565, closesAt: 590), isRequired: true)
+        let limited = Problem.Stop(id: "B", window: .init(opensAt: 540, closesAt: 575), duration: 10, priority: .low)
+        let unrestricted = Problem.Stop(id: "B", duration: 10, priority: .low)
+        func sample(optional: Problem.Stop, deadline: Int = 610, matrix: Matrix = travel) throws -> Problem {
+            try Problem(startID: "S", endID: "F", window: .init(opensAt: 540, closesAt: deadline),
+                        stops: [required, optional], travelTimes: matrix)
+        }
+        let requiredVisit = RouteItinerary.Visit(stopID: "A", arrival: 550, visitStart: 565, departure: 580)
+        let initial = RouteItinerary(visits: [requiredVisit], endArrival: 592, score: 2,
+                                     travelMinutes: 22, waitingMinutes: 15, visitingMinutes: 15)
+        #expect(try RoutePlanner.exact(sample(optional: limited)) == .found(initial))
+
+        let optionalVisit = RouteItinerary.Visit(stopID: "B", arrival: 588, visitStart: 588, departure: 598)
+        let revised = RouteItinerary(visits: [requiredVisit, optionalVisit], endArrival: 608, score: 3,
+                                     travelMinutes: 28, waitingMinutes: 15, visitingMinutes: 25)
+        #expect(try RoutePlanner.exact(sample(optional: unrestricted)) == .found(revised))
+        #expect(try RoutePlanner.exact(sample(optional: unrestricted, deadline: 591)) == .infeasible)
+
+        var incomplete = travel
+        incomplete["A"]?["F"] = nil
+        #expect(throws: Problem.InputError.missingTravelTime(from: "A", to: "F")) {
+            try sample(optional: limited, matrix: incomplete)
+        }
+        incomplete["A"]?["F"] = .unreachable
+        #expect(try RoutePlanner.exact(sample(optional: limited, matrix: incomplete)) == .infeasible)
+    }
+
     @Test func waitingAndTravelFitAtBothClosingBoundaries() throws {
         let stop = Problem.Stop(id: "A", window: .init(opensAt: 600, closesAt: 620), duration: 20, isRequired: true)
         let trip = try problem([stop], start: 580, end: 630, defaultTravel: .minutes(10))

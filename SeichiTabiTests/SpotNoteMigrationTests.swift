@@ -124,25 +124,3 @@ struct SpotNoteMigrationTests {
         #expect(try ModelContext(reopened).fetchCount(FetchDescriptor<VisitLog>()) == 0)
     }
 }
-
-@MainActor
-struct SpotNoteSaveTests {
-    private enum Failure: Error { case simulated }
-    @Test func noteSaveFailureRestoresExistingValueAndRetryPersists() throws {
-        let schema = Schema([PilgrimagePlan.self, PilgrimageSpot.self, VisitLog.self])
-        let store = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
-        let context = ModelContext(store)
-        let plan = PilgrimagePlan(animeTitle: "Trip", destination: "Tokyo", date: Date())
-        context.insert(plan)
-        try context.save()
-        let draft = SpotDraft(name: "Place", address: "Tokyo", coordinate: SpotCoordinate(latitude: 35, longitude: 139), isFavorite: false, isVisited: false, note: "First note")
-        try SpotSaveService().add(draft, to: plan, in: context)
-        let spot = try #require(plan.spots.first)
-        var revised = draft
-        revised.note = "New note"
-        #expect(throws: Failure.self) { try SpotSaveService(persist: { _ in throw Failure.simulated }).update(spot, with: revised, in: context) }
-        #expect(spot.note == "First note")
-        try SpotSaveService().update(spot, with: revised, in: context)
-        #expect(try ModelContext(store).fetch(FetchDescriptor<PilgrimageSpot>()).first?.note == "New note")
-    }
-}

@@ -24,7 +24,7 @@ struct OngoingTests {
         let trip = plan()
         context.insert(trip)
         let spot = try #require(trip.spots.first)
-        try VisitLogSaveService().save(for: spot, date: .now, notes: "Memory", in: context)
+        try VisitLogSaveService().save(for: spot, date: .now, in: context)
         let logID = try #require(spot.visitLogs.first?.id)
         let model = OngoingViewModel()
 
@@ -32,7 +32,7 @@ struct OngoingTests {
         #expect(trip.status == .ongoing && !trip.isCompleted)
         #expect(model.activePlanID == trip.id)
         model.stopPilgrimage()
-        #expect(!model.isPilgrimageStarted && model.checkInSpot == nil)
+        #expect(!model.isPilgrimageStarted)
         #expect(trip.status == .ongoing && spot.isVisited)
         #expect(spot.visitLogs.map(\.id) == [logID])
         #expect(model.startPilgrimage(with: trip, in: context))
@@ -66,7 +66,7 @@ struct OngoingTests {
         let trip = plan()
         context.insert(trip)
         let spot = try #require(trip.spots.first)
-        try VisitLogSaveService().save(for: spot, date: .now, notes: "Keep me", in: context)
+        try VisitLogSaveService().save(for: spot, date: .now, in: context)
         let model = OngoingViewModel()
         #expect(model.startPilgrimage(with: trip, in: context))
         #expect(try context.fetchCount(FetchDescriptor<PilgrimagePlan>(predicate: #Predicate { $0.isCompleted })) == 0)
@@ -76,7 +76,6 @@ struct OngoingTests {
         try PlanStatusSaveService().save(.pending, for: trip, in: context)
         #expect(!trip.isCompleted && !trip.hasStarted && trip.status == .pending)
         #expect(spot.isVisited && spot.visitLogs.count == 1)
-        #expect(spot.visitLogs.first?.notes == "Keep me")
         #expect(try context.fetchCount(FetchDescriptor<PilgrimagePlan>(predicate: #Predicate { $0.isCompleted })) == 0)
         trip.hasStarted = true
         trip.isCompleted = true
