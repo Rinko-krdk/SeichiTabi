@@ -14,6 +14,8 @@ import tempfile
 def main():
     repository = Path(__file__).resolve().parents[1]
     sources = [
+        "Services/RoutePlanning/RoutePlanningProblem.swift", "Services/RoutePlanning/RouteEvaluator.swift",
+        "Services/RoutePlanning/RoutePlanner.swift",
         "Models/PilgrimagePlan.swift", "Models/PilgrimageSpot.swift",
         "Models/VisitLog.swift", "Models/PlanStatus.swift", "Models/AnitabiSourceKey.swift",
         "ViewModels/OngoingViewModel.swift", "ViewModels/PilgrimageCameraViewModel.swift", "Services/PlanStatusSaveService.swift",
@@ -25,6 +27,7 @@ def main():
         "ViewModels/SpotMapPickerViewModel.swift", "Services/MapLocationService.swift", "Services/AppleMapsLinkService.swift", "Services/SpotPhotoEncoding.swift", "Services/VisitComparisonService.swift",
     ]
     tests = [
+        "RoutePlanningTests.swift",
         "OngoingTests.swift", "OngoingMigrationTests.swift", "BackupTests.swift",
         "PlanMapLayoutTests.swift", "VisitLogTests.swift", "VisitLogMigrationTests.swift",
         "PersistenceIntegrityTests.swift", "CoordinateImportTests.swift", "DeletionMigrationTests.swift",

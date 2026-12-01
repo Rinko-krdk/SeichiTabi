@@ -187,6 +187,10 @@ Cross-work plans with source provenance are implemented. Preserve these remainin
 
 Deferred beyond core 1.0: cloud sync, achievements, automatic route optimization, social features, Android, and reusable templates unless explicitly reprioritized. Location reminders remain optional.
 
+### Constraint-based route planning prototype
+
+The offline single-day prototype implements shared itinerary evaluation, a greedy baseline and an exact solver for up to nine candidate spots. Scope, benchmark results and acceptance status are tracked in the [active change](../changes/route-planning-prototype.md). User-facing integration remains a separate milestone.
+
 ## Known bugs and technical debt
 
 - Existing invalid user coordinates are retained for correction, filtered from maps and rejected on spot save. New/edit/import paths validate coordinates; legacy-data correction UI still needs developer acceptance.

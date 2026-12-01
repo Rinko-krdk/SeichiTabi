@@ -1,0 +1,217 @@
+import Testing
+@testable import SeichiTabi
+
+struct RoutePlanningTests {
+    private typealias Problem = RoutePlanningProblem
+    private typealias Outcome = RoutePlanner.Outcome
+    private typealias Matrix = [String: [String: Problem.TravelTime]]
+
+    @Test func waitingAndTravelFitAtBothClosingBoundaries() throws {
+        let stop = Problem.Stop(id: "A", window: .init(opensAt: 600, closesAt: 620), duration: 20, isRequired: true)
+        let trip = try problem([stop], start: 580, end: 630, defaultTravel: .minutes(10))
+        let expected = RouteItinerary(
+            visits: [.init(stopID: "A", arrival: 590, visitStart: 600, departure: 620)],
+            endArrival: 630, score: 2, travelMinutes: 20, waitingMinutes: 10, visitingMinutes: 20
+        )
+        #expect(RouteEvaluator(problem: trip).evaluate(order: ["A"]) == expected)
+        #expect(RoutePlanner.greedy(trip) == .found(expected))
+        #expect(RoutePlanner.exact(trip) == .found(expected))
+    }
+
+    @Test func cannotOverrunWindowOrTripDeadline() throws {
+        let a = Problem.Stop(id: "A", window: .init(opensAt: 600, closesAt: 620), duration: 20, isRequired: true)
+        let missesClosing = try problem([a], start: 591, end: 630, defaultTravel: .minutes(10))
+        let missesEnd = try problem([a], start: 580, end: 629, defaultTravel: .minutes(10))
+        for trip in [missesClosing, missesEnd] {
+            #expect(RouteEvaluator(problem: trip).evaluate(order: ["A"]) == nil)
+            #expect(RoutePlanner.greedy(trip) == .heuristicFoundNoItinerary)
+            #expect(RoutePlanner.exact(trip) == .infeasible)
+        }
+    }
+
+    @Test func evaluatorRejectsMissingRequiredStopsDuplicatesAndUnknownIDs() throws {
+        let a = Problem.Stop(id: "A", duration: 1, isRequired: true)
+        let trip = try problem([a], end: 10)
+        let evaluator = RouteEvaluator(problem: trip)
+        for order in [[], ["A", "A"], ["A", "unknown"]] {
+            #expect(evaluator.evaluate(order: order) == nil)
+        }
+        let b = Problem.Stop(id: "B", window: .init(opensAt: 0, closesAt: 1), duration: 1, isRequired: true)
+        let c = Problem.Stop(id: "C", window: b.window, duration: 1, isRequired: true)
+        let conflict = try problem([b, c])
+        #expect(RoutePlanner.exact(conflict) == .infeasible)
+    }
+
+    @Test func emptyCandidatesCanFinishDirectlyOrAtTheStartingPoint() throws {
+        let direct = try problem([], end: 5, defaultTravel: .minutes(5))
+        let expected = RouteItinerary(visits: [], endArrival: 5, score: 0, travelMinutes: 5, waitingMinutes: 0, visitingMinutes: 0)
+        #expect(RoutePlanner.exact(direct) == .found(expected))
+        #expect(RoutePlanner.greedy(direct) == .found(expected))
+
+        let roundTrip = try Problem(startID: "home", endID: "home", window: .init(opensAt: 7, closesAt: 8),
+                                    stops: [], travelTimes: [:])
+        #expect(try itinerary(RoutePlanner.exact(roundTrip)).endArrival == 7)
+
+        let disconnected = try problem([], defaultTravel: .unreachable)
+        #expect(RoutePlanner.exact(disconnected) == .infeasible)
+        #expect(RoutePlanner.greedy(disconnected) == .heuristicFoundNoItinerary)
+    }
+
+    @Test func exactCanReachTheEndViaAnOptionalStopWhenTheDirectLegIsTooLong() throws {
+        let a = Problem.Stop(id: "A", duration: 1, isRequired: true)
+        let b = Problem.Stop(id: "B", duration: 1)
+        let trip = try problem([b, a], end: 5, defaultTravel: .unreachable) { matrix in
+            matrix["start"]?["A"] = .minutes(1)
+            matrix["A"]?["B"] = .minutes(1)
+            matrix["A"]?["end"] = .minutes(12)
+            matrix["B"]?["end"] = .minutes(1)
+        }
+        let result = try itinerary(RoutePlanner.exact(trip))
+        #expect(result.visits.map(\.stopID) == ["A", "B"])
+        #expect(result.endArrival == 5)
+        #expect(RouteEvaluator(problem: trip).evaluate(order: ["B", "A"]) == nil)
+    }
+
+    @Test func greedyMissesARequiredOrderingThatExactCanFind() throws {
+        let a = Problem.Stop(id: "A", window: .init(opensAt: 0, closesAt: 8), duration: 2, isRequired: true)
+        let b = Problem.Stop(id: "B", window: .init(opensAt: 0, closesAt: 10), duration: 2, isRequired: true)
+        let trip = try problem([a, b], end: 12) { matrix in
+            matrix["A"]?["B"] = .minutes(8)
+            matrix["B"]?["A"] = .minutes(2)
+        }
+        #expect(RoutePlanner.greedy(trip) == .heuristicFoundNoItinerary)
+        let result = try itinerary(RoutePlanner.exact(trip))
+        #expect(result.visits.map(\.stopID) == ["B", "A"])
+        #expect(result.endArrival == 6)
+    }
+
+    @Test func exactMaximizesScoreThenFinishesEarlierThenUsesStableIDs() throws {
+        let high = Problem.Stop(id: "High", duration: 4, priority: .high)
+        let a = Problem.Stop(id: "A", duration: 2)
+        let b = Problem.Stop(id: "B", duration: 2)
+        let trip = try problem([high, b, a], end: 4)
+        let result = try itinerary(RoutePlanner.exact(trip))
+        #expect(result.visits.map(\.stopID) == ["A", "B"])
+        #expect(result.score == 4)
+
+        let finishesEarlier = try problem([a, b], end: 6) { matrix in
+            matrix["A"]?["B"] = .minutes(2)
+        }
+        let earlier = try itinerary(RoutePlanner.exact(finishesEarlier))
+        #expect(earlier.visits.map(\.stopID) == ["B", "A"])
+        #expect(earlier.endArrival == 4)
+    }
+
+    @Test func greedyCountsWaitingInRewardPerMinute() throws {
+        let a = Problem.Stop(id: "A", window: .init(opensAt: 4, closesAt: 5), duration: 1, priority: .high)
+        let b = Problem.Stop(id: "B", duration: 2)
+        let trip = try problem([a, b], end: 5)
+        #expect(try itinerary(RoutePlanner.greedy(trip)).visits.map(\.stopID) == ["B", "A"])
+    }
+
+    @Test func malformedInputsAreDistinctFromUnreachableAndLargeInputs() throws {
+        let a = Problem.Stop(id: "A")
+        #expect(throws: Problem.InputError.duplicateStopID("A")) { try problem([a, a]) }
+        #expect(throws: Problem.InputError.invalidTripWindow) { try problem([], start: 23 * 60, end: 60) }
+        #expect(throws: Problem.InputError.invalidStopWindow("A")) {
+            try problem([.init(id: "A", window: .init(opensAt: 690, closesAt: 660))])
+        }
+        #expect(throws: Problem.InputError.invalidStopDuration("A")) { try problem([.init(id: "A", duration: 0)]) }
+        #expect(throws: Problem.InputError.missingTravelTime(from: "start", to: "end")) {
+            try problem([]) { $0["start"]?["end"] = nil }
+        }
+        #expect(throws: Problem.InputError.invalidTravelTime(from: "start", to: "end")) {
+            try problem([]) { $0["start"]?["end"] = .minutes(-1) }
+        }
+        #expect(RoutePlanner.exact(try problem([], defaultTravel: .minutes(Int.max))) == .infeasible)
+        let large = try problem((0...RoutePlanner.exactStopLimit).map { .init(id: String($0)) })
+        #expect(RoutePlanner.exact(large) == .exactLimitExceeded(maximum: 9))
+        #expect(try itinerary(RoutePlanner.greedy(large)).visits.count == 10)
+    }
+
+    @Test func compareGreedyWithExactOnFixedSamples() throws {
+        let clock = ContinuousClock()
+        for count in [0, 3, 6, 9] {
+            var exactFeasible = 0
+            var greedyFound = 0
+            for sample in 0..<3 {
+                let trip = try sampleProblem(count: count, sample: sample)
+                let greedyStart = clock.now
+                let greedy = RoutePlanner.greedy(trip)
+                let greedyTime = greedyStart.duration(to: clock.now)
+                let exactStart = clock.now
+                let exact = RoutePlanner.exact(trip)
+                let exactTime = exactStart.duration(to: clock.now)
+                let evaluation = RouteEvaluator(problem: trip)
+                var gap: Double?
+
+                if case .found(let optimal) = exact {
+                    exactFeasible += 1
+                    #expect(evaluation.evaluate(order: optimal.visits.map(\.stopID)) == optimal)
+                } else {
+                    #expect(exact == .infeasible)
+                }
+                if case .found(let baseline) = greedy {
+                    greedyFound += 1
+                    let optimal = try itinerary(exact)
+                    #expect(evaluation.evaluate(order: baseline.visits.map(\.stopID)) == baseline)
+                    #expect(baseline.score <= optimal.score)
+                    if baseline.score == optimal.score { #expect(baseline.endArrival >= optimal.endArrival) }
+                    if optimal.score > 0 { gap = Double(optimal.score - baseline.score) / Double(optimal.score) }
+                } else {
+                    #expect(greedy == .heuristicFoundNoItinerary)
+                }
+                print("Route planning n=\(count) sample=\(sample) greedy \(metrics(greedy)) time=\(greedyTime) "
+                      + "exact \(metrics(exact)) time=\(exactTime) scoreGap=\(gap.map { String($0) } ?? "n/a")")
+            }
+            print("Route planning n=\(count) greedy found \(greedyFound)/3, exact feasible \(exactFeasible)/3")
+        }
+    }
+
+    private func sampleProblem(count: Int, sample: Int) throws -> Problem {
+        let stops = (0..<count).map { index in
+            let opening = (index * 11 + sample * 7) % 50
+            let window = sample == 0 ? nil : Problem.TimeWindow(opensAt: opening, closesAt: opening + 18)
+            return Problem.Stop(id: String(index), window: window, duration: 4 + index % 4,
+                                isRequired: sample != 0 && index % 4 == 0,
+                                priority: Problem.Priority(rawValue: 1 + (index + sample) % 3) ?? .normal)
+        }
+        let ids = ["start"] + stops.map(\.id) + ["end"]
+        return try problem(stops, end: sample == 0 ? 200 : 75) { matrix in
+            for (row, from) in ids.enumerated() {
+                for (column, to) in ids.enumerated() where row != column {
+                    let cost = (row * 13 + column * 7 + sample * 5) % 17
+                    matrix[from]?[to] = sample == 2 && cost == 0 ? .unreachable : .minutes(cost)
+                }
+            }
+        }
+    }
+
+    private func problem(_ stops: [Problem.Stop], start: Int = 0, end: Int = 300,
+                         defaultTravel: Problem.TravelTime = .minutes(0),
+                         modify: (inout Matrix) -> Void = { _ in }) throws -> Problem {
+        let ids = ["start"] + Array(Set(stops.map(\.id))) + ["end"]
+        var matrix: Matrix = [:]
+        for from in ids {
+            matrix[from] = Dictionary(uniqueKeysWithValues: ids.filter { $0 != from }.map { ($0, defaultTravel) })
+        }
+        modify(&matrix)
+        return try Problem(startID: "start", endID: "end", window: .init(opensAt: start, closesAt: end),
+                           stops: stops, travelTimes: matrix)
+    }
+
+    private func itinerary(_ outcome: Outcome, sourceLocation: SourceLocation = #_sourceLocation) throws -> RouteItinerary {
+        guard case .found(let result) = outcome else {
+            Issue.record("Expected itinerary, got \(outcome)", sourceLocation: sourceLocation)
+            throw MissingItinerary()
+        }
+        return result
+    }
+
+    private struct MissingItinerary: Error {}
+
+    private func metrics(_ outcome: Outcome) -> String {
+        guard case .found(let result) = outcome else { return String(describing: outcome) }
+        return "score=\(result.score) stops=\(result.visits.count) travel=\(result.travelMinutes)min"
+    }
+}
