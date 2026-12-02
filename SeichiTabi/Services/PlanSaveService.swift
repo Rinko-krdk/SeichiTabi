@@ -92,6 +92,34 @@ struct PlanSaveService {
         }
     }
 
+    func saveRouteSettings(_ draft: RoutePlanningDraft, for plan: PilgrimagePlan,
+                           spotsByID: [UUID: PilgrimageSpot], in context: ModelContext) throws {
+        let saved = try plan.readRoutePlanningSettings() ?? RoutePlanningSettings()
+        let updated = draft.updatingSettings(saved)
+        guard saved != updated else { return }
+        try requireAvailable(plan, in: context)
+        guard updated.isValid else { throw PlanSaveError.invalidFields }
+
+        // Legacy spots receive a portable ID when first used as an endpoint.
+        var newIDs: [(spot: PilgrimageSpot, id: UUID)] = []
+        let endpointIDs = Set([updated.start?.spotID, updated.finish?.spotID].compactMap { $0 })
+        for id in endpointIDs {
+            if plan.spots.contains(where: { $0.routePlanningID == id && !$0.isDeleted }) { continue }
+            guard let spot = spotsByID[id], spot.routePlanningID == nil, !spot.isDeleted,
+                  plan.spots.contains(where: { $0 === spot }) else { throw PlanSaveError.targetUnavailable }
+            newIDs.append((spot, id))
+        }
+
+        let data = updated.isEmpty ? nil : try JSONEncoder().encode(updated)
+        for (spot, id) in newIDs { spot.routePlanningID = id }
+        do {
+            try saveField(on: plan, at: \.routePlanningData, value: data, in: context, persist: persist)
+        } catch {
+            for (spot, _) in newIDs { spot.routePlanningID = nil }
+            throw error
+        }
+    }
+
     private func requireAvailable(_ plan: PilgrimagePlan, in context: ModelContext) throws {
         guard plan.modelContext === context, !plan.isDeleted else { throw PlanSaveError.targetUnavailable }
         if !context.insertedModelsArray.contains(where: { $0 === plan }) {

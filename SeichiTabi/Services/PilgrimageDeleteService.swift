@@ -1,3 +1,4 @@
+import Foundation
 import SwiftData
 
 @MainActor
@@ -25,11 +26,19 @@ struct PilgrimageDeleteService {
     func delete(_ spot: PilgrimageSpot, from plan: PilgrimagePlan, in context: ModelContext) throws {
         let spots = plan.spots
         let logs = spot.visitLogs
+        let routeData = plan.routePlanningData
+        if let id = spot.routePlanningID, var settings = try plan.readRoutePlanningSettings(),
+           settings.start?.spotID == id || settings.finish?.spotID == id {
+            if settings.start?.spotID == id { settings.start = nil }
+            if settings.finish?.spotID == id { settings.finish = nil }
+            plan.routePlanningData = settings.isEmpty ? nil : try JSONEncoder().encode(settings)
+        }
         plan.spots.removeAll { $0 === spot }
         context.delete(spot)
         do {
             try persist(context)
         } catch {
+            plan.routePlanningData = routeData
             restore([spot], logs: [logs], in: context)
             plan.spots = spots
             throw error

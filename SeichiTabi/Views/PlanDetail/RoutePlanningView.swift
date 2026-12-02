@@ -1,24 +1,42 @@
 import SwiftUI
+import SwiftData
 import UIKit
 
 struct RoutePlanningView: View {
+    let plan: PilgrimagePlan
     @State private var draft: RoutePlanningDraft
+    @State private var spotsByID: [UUID: PilgrimageSpot]
     @State private var model = RoutePlanningViewModel()
     @State private var showsResult = false
+    @State private var routeSaveFailed = false
     @Environment(\.locale) private var locale
+    @Environment(\.modelContext) private var modelContext
 
     init(plan: PilgrimagePlan) {
+        self.plan = plan
+        var spotsByID: [UUID: PilgrimageSpot] = [:]
         let candidates = plan.spots.map { spot in
-            RoutePlanningDraft.Candidate(
+            let id = spot.routePlanningID ?? UUID()
+            spotsByID[id] = spot
+            return RoutePlanningDraft.Candidate(
+                id: id,
                 name: spot.name,
                 coordinate: SpotCoordinate(latitude: spot.latitude, longitude: spot.longitude)
             )
         }
-        _draft = State(initialValue: RoutePlanningDraft(tripDate: plan.date, candidates: candidates))
+        _spotsByID = State(initialValue: spotsByID)
+        _draft = State(initialValue: RoutePlanningDraft(tripDate: plan.date, candidates: candidates,
+                                                       settings: try? plan.readRoutePlanningSettings()))
     }
 
     var body: some View {
         Form {
+            if routeSaveFailed {
+                Section {
+                    RouteFieldError("Couldn't save the start, finish, or times.")
+                    Button("Retry Saving", action: saveRouteSettings)
+                }
+            }
             Section("Trip Time") {
                 LabeledContent("Trip Date") {
                     Text(verbatim: Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale,
@@ -100,7 +118,7 @@ struct RoutePlanningView: View {
             } header: {
                 Text("Stops")
             } footer: {
-                Text("Leaving route planning discards this draft.")
+                Text("Start, finish, and valid trip times are saved with the plan. Stop constraints and results last until you leave.")
             }
 
             generationSection
@@ -121,9 +139,21 @@ struct RoutePlanningView: View {
     private var editableDraft: Binding<RoutePlanningDraft> {
         Binding(get: { draft }, set: { updated in
             guard updated != draft else { return }
+            let routeSettingsChanged = updated.start != draft.start || updated.finish != draft.finish
+                || updated.hours != draft.hours
             draft = updated
             model.draftDidChange(updated)
+            if routeSettingsChanged { saveRouteSettings() }
         })
+    }
+
+    private func saveRouteSettings() {
+        do {
+            try PlanSaveService().saveRouteSettings(draft, for: plan, spotsByID: spotsByID, in: modelContext)
+            routeSaveFailed = false
+        } catch {
+            routeSaveFailed = true
+        }
     }
 
     private var includedStopCount: Int {

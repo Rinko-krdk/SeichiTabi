@@ -8,6 +8,82 @@ struct PersistenceIntegrityTests {
     private enum Failure: Error { case simulated }
     private let schema = Schema([PilgrimagePlan.self, PilgrimageSpot.self, VisitLog.self])
 
+    @Test func routeSettingsRetryReopenAndClearDeletedSpotReference() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "Routes.store")
+        let candidate = RoutePlanningDraft.Candidate(name: "Start", coordinate: .init(latitude: 35, longitude: 139))
+        var draft = RoutePlanningDraft(tripDate: .now, candidates: [candidate])
+        draft.start.choice = .spot(candidate.id)
+        draft.finish = .init(choice: .custom, name: " Museum ", latitude: "35.01", longitude: "139.01")
+        draft.hours.opensAt = 9 * 60 + 5
+        let expected = RoutePlanningSettings(start: .spot(candidate.id),
+            finish: .custom(name: "Museum", latitude: 35.01, longitude: 139.01), departure: 545, latestArrival: 660)
+
+        do {
+            let container = try ModelContainer(for: schema, configurations: ModelConfiguration(url: url))
+            let context = ModelContext(container)
+            context.autosaveEnabled = false
+            let target = plan("Target", logs: 0)
+            let other = plan("Other", logs: 0)
+            let endpoint = try #require(target.spots.first)
+            context.insert(target)
+            context.insert(other)
+            try context.save()
+            other.note = "Pending"
+            let mapping = [candidate.id: endpoint]
+            let failing = PlanSaveService(persist: { context in
+                context.processPendingChanges()
+                throw Failure.simulated
+            })
+            #expect(throws: Failure.self) {
+                try failing.saveRouteSettings(draft, for: target, spotsByID: mapping, in: context)
+            }
+            #expect(target.routePlanningData == nil && endpoint.routePlanningID == nil && other.note == "Pending")
+            let service = PlanSaveService()
+            try service.saveRouteSettings(draft, for: target, spotsByID: mapping, in: context)
+            #expect(try target.readRoutePlanningSettings()?.departure == 545)
+            draft.hours.closesAt = 660
+            try service.saveRouteSettings(draft, for: target, spotsByID: mapping, in: context)
+
+            draft.hours.opensAt = 700
+            draft.finish.latitude = "-"
+            try service.saveRouteSettings(draft, for: target, spotsByID: mapping, in: context)
+            #expect(try target.readRoutePlanningSettings() == expected)
+            endpoint.name = "Renamed"
+            endpoint.latitude = 36
+            try context.save()
+        }
+        let reopened = try ModelContainer(for: schema, configurations: ModelConfiguration(url: url))
+        let context = ModelContext(reopened)
+        let plans = try context.fetch(FetchDescriptor<PilgrimagePlan>())
+        let target = try #require(plans.first { $0.animeTitle == "Target" })
+        let endpoint = try #require(target.spots.first)
+        let id = try #require(endpoint.routePlanningID)
+        let current = RoutePlanningDraft.Candidate(id: id, name: endpoint.name,
+            coordinate: .init(latitude: endpoint.latitude, longitude: endpoint.longitude))
+        let saved = try target.readRoutePlanningSettings()
+        let restored = RoutePlanningDraft(tripDate: target.date, candidates: [current], settings: saved)
+        #expect(saved == expected)
+        #expect(restored.start.choice == .spot(candidate.id) && restored.name(for: restored.start) == "Renamed")
+        #expect(restored.candidates.first?.coordinate.latitude == 36)
+        #expect(restored.finish.customCoordinate == .init(latitude: 35.01, longitude: 139.01))
+        #expect(restored.hours == .init(opensAt: 545, closesAt: 660))
+        #expect(plans.first { $0.animeTitle == "Other" }?.routePlanningData == nil)
+        let failedDelete = PilgrimageDeleteService(persist: { _ in throw Failure.simulated })
+        #expect(throws: Failure.self) { try failedDelete.delete(endpoint, from: target, in: context) }
+        #expect(try target.readRoutePlanningSettings() == expected)
+        try PilgrimageDeleteService().delete(endpoint, from: target, in: context)
+        let finalStore = try ModelContainer(for: schema, configurations: ModelConfiguration(url: url))
+        let reader = ModelContext(finalStore)
+        let loaded = try #require(reader.fetch(FetchDescriptor<PilgrimagePlan>()).first { $0.id == target.id })
+        var afterDeletion = expected
+        afterDeletion.start = nil
+        #expect(try loaded.readRoutePlanningSettings() == afterDeletion)
+        #expect(loaded.spots.isEmpty)
+    }
+
     @Test(arguments: [PlanStatus.pending, .ongoing, .completed])
     func planMetadataPersistsWithoutChangingOwnedData(status: PlanStatus) throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)

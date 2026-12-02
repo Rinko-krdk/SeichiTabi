@@ -23,6 +23,11 @@ class PilgrimagePlan {
     var isCompleted: Bool // The powerhouse for SwiftData queries
     var hasStarted: Bool = false
     var coverImageURL: String?
+    var routePlanningData: Data?
+
+    func readRoutePlanningSettings() throws -> RoutePlanningSettings? {
+        try routePlanningData.map { try JSONDecoder().decode(RoutePlanningSettings.self, from: $0) }
+    }
     
     // 3. Elegant Mapping: Convert the backend Bool to your frontend PlanStatus tag
     var status: PlanStatus {

@@ -12,7 +12,7 @@ nonisolated struct RoutePlanningDraft: Equatable {
     }
 
     struct Candidate: Identifiable, Equatable {
-        let id = UUID()
+        let id: UUID
         let name: String
         let coordinate: SpotCoordinate
         var isIncluded = true
@@ -21,6 +21,12 @@ nonisolated struct RoutePlanningDraft: Equatable {
         var durationText = "15"
         var hasVisitWindow = false
         var visitHours = Hours()
+
+        init(id: UUID = UUID(), name: String, coordinate: SpotCoordinate) {
+            self.id = id
+            self.name = name
+            self.coordinate = coordinate
+        }
 
         var participates: Bool { isIncluded || isRequired }
 
@@ -74,11 +80,57 @@ nonisolated struct RoutePlanningDraft: Equatable {
     var finish = Endpoint()
     var candidates: [Candidate]
 
-    init(tripDate: Date, candidates: [Candidate], deviceTimeZone: TimeZone = .current) {
+    init(tripDate: Date, candidates: [Candidate], deviceTimeZone: TimeZone = .current,
+         settings: RoutePlanningSettings? = nil) {
         self.tripDate = tripDate
         dateDisplayTimeZone = deviceTimeZone
         timeZone = deviceTimeZone
         self.candidates = candidates
+        if let settings, settings.isValid {
+            hours = Hours(opensAt: settings.departure, closesAt: settings.latestArrival)
+            start = restoredEndpoint(settings.start)
+            finish = restoredEndpoint(settings.finish)
+        }
+    }
+
+    func updatingSettings(_ saved: RoutePlanningSettings) -> RoutePlanningSettings {
+        var updated = saved
+        updateLocation(start, saved: &updated.start)
+        updateLocation(finish, saved: &updated.finish)
+        if !hours.hasInvalidOrder {
+            updated.departure = hours.opensAt
+            updated.latestArrival = hours.closesAt
+        }
+        return updated
+    }
+
+    private func updateLocation(_ endpoint: Endpoint, saved: inout RoutePlanningSettings.Location?) {
+        switch endpoint.choice {
+        case .unselected:
+            saved = nil
+        case .spot(let id):
+            if name(for: endpoint) != nil { saved = .spot(id) }
+        case .custom:
+            if let coordinate = endpoint.customCoordinate, !endpoint.trimmedName.isEmpty {
+                saved = .custom(name: endpoint.trimmedName, latitude: coordinate.latitude, longitude: coordinate.longitude)
+            }
+        case .returnToStart:
+            saved = .returnToStart
+        }
+    }
+
+    private func restoredEndpoint(_ location: RoutePlanningSettings.Location?) -> Endpoint {
+        switch location {
+        case .spot(let id) where candidates.contains(where: { $0.id == id && $0.coordinate.isValid }):
+            return Endpoint(choice: .spot(id))
+        case .custom(let name, let latitude, let longitude):
+            return Endpoint(choice: .custom, name: name,
+                            latitude: SpotCoordinate.text(for: latitude), longitude: SpotCoordinate.text(for: longitude))
+        case .returnToStart:
+            return Endpoint(choice: .returnToStart)
+        case .spot, nil:
+            return Endpoint()
+        }
     }
 
     var resolvedFinish: Endpoint {

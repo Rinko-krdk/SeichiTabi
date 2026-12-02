@@ -19,6 +19,7 @@ struct PilgrimageBackup: Codable {
         var isCompleted: Bool
         var hasStarted: Bool
         var coverImageURL: String?
+        var routePlanningSettings: RoutePlanningSettings?
         var spots: [Spot]
     }
 
@@ -36,6 +37,7 @@ struct PilgrimageBackup: Codable {
         var sourceAnimeTitle: String?
         var anitabiOrigin: String?
         var anitabiOriginURL: String?
+        var routePlanningID: UUID?
         var logs: [Log]
     }
 
@@ -49,7 +51,7 @@ struct PilgrimageBackup: Codable {
 }
 
 enum BackupError: LocalizedError {
-    case unsupportedFormat, invalidContents, conflictingLog, nonfiniteCoordinates
+    case unsupportedFormat, invalidContents, conflictingLog, nonfiniteCoordinates, invalidRouteSettings
 
     var errorDescription: String? {
         switch self {
@@ -57,6 +59,7 @@ enum BackupError: LocalizedError {
         case .invalidContents: "The backup contains duplicate IDs or invalid dates. No data was restored."
         case .conflictingLog: "A visit record ID already belongs to another local plan. No data was restored."
         case .nonfiniteCoordinates: "A spot contains a nonfinite coordinate. Correct its coordinates in the source app before backing up. No data was changed."
+        case .invalidRouteSettings: "The backup contains invalid route settings or references. No data was changed."
         }
     }
 }
@@ -71,10 +74,11 @@ struct BackupService {
 
     func export(from context: ModelContext) throws -> Data {
         let plans = try context.fetch(FetchDescriptor<PilgrimagePlan>(sortBy: [SortDescriptor(\.date)]))
-        let backup = PilgrimageBackup(plans: plans.map { plan in
+        let backup = PilgrimageBackup(plans: try plans.map { plan in
             PilgrimageBackup.Plan(id: plan.id, animeTitle: plan.animeTitle,
                 destination: plan.destination, date: plan.date, note: plan.note,
                 isCompleted: plan.isCompleted, hasStarted: plan.hasStarted, coverImageURL: plan.coverImageURL,
+                routePlanningSettings: try plan.readRoutePlanningSettings(),
                 spots: plan.spots.map { spot in
                     PilgrimageBackup.Spot(name: spot.name, address: spot.address,
                         latitude: spot.latitude, longitude: spot.longitude, isFavorite: spot.isFavorite,
@@ -82,6 +86,7 @@ struct BackupService {
                         anitabiBangumiID: spot.anitabiBangumiID,
                         anitabiPointID: spot.anitabiPointID, sourceAnimeTitle: spot.sourceAnimeTitle,
                         anitabiOrigin: spot.anitabiOrigin, anitabiOriginURL: spot.anitabiOriginURL,
+                        routePlanningID: spot.routePlanningID,
                         logs: spot.visitLogs.map { log in
                             PilgrimageBackup.Log(id: log.id, date: log.date)
                         })
@@ -121,6 +126,9 @@ struct BackupService {
                     date: source.date, note: source.note, isCompleted: source.isCompleted, coverImageURL: source.coverImageURL)
                 plan.id = source.id
                 plan.hasStarted = source.hasStarted
+                if let settings = source.routePlanningSettings {
+                    plan.routePlanningData = try JSONEncoder().encode(settings)
+                }
                 context.insert(plan)
                 for item in source.spots {
                     let spot = PilgrimageSpot(name: item.name, address: item.address,
@@ -130,6 +138,7 @@ struct BackupService {
                     spot.photoData = item.photoData
                     spot.anitabiOrigin = item.anitabiOrigin
                     spot.anitabiOriginURL = item.anitabiOriginURL
+                    spot.routePlanningID = item.routePlanningID
                     context.insert(spot)
                     plan.spots.append(spot)
                     for record in item.logs {
@@ -171,6 +180,15 @@ struct BackupService {
         guard backup.createdAt.timeIntervalSinceReferenceDate.isFinite else { throw BackupError.invalidContents }
         for plan in backup.plans {
             guard planIDs.insert(plan.id).inserted, plan.date.timeIntervalSinceReferenceDate.isFinite else { throw BackupError.invalidContents }
+            let routeSpotIDs = plan.spots.compactMap(\.routePlanningID)
+            let routeSpotSet = Set(routeSpotIDs)
+            guard routeSpotSet.count == routeSpotIDs.count else { throw BackupError.invalidRouteSettings }
+            if let settings = plan.routePlanningSettings {
+                let endpoints = [settings.start?.spotID, settings.finish?.spotID].compactMap { $0 }
+                guard settings.isValid, endpoints.allSatisfy(routeSpotSet.contains) else {
+                    throw BackupError.invalidRouteSettings
+                }
+            }
             for spot in plan.spots {
                 // SQLite may normalize NaN on save. Reject it rather than silently relocating a spot.
                 // Finite legacy out-of-range values are retained for correction in the editor.

@@ -18,7 +18,7 @@ def main():
         "Services/RoutePlanning/RoutePlanner.swift", "Services/RoutePlanning/RoutePlanningSnapshot.swift",
         "Services/RoutePlanning/WalkingTravelTime.swift", "Services/RoutePlanning/WalkingTravelTimeService.swift",
         "ViewModels/RoutePlanningDraft.swift", "ViewModels/RoutePlanningViewModel.swift", "Utilities/RouteClock.swift",
-        "Models/PilgrimagePlan.swift", "Models/PilgrimageSpot.swift",
+        "Models/PilgrimagePlan.swift", "Models/PilgrimageSpot.swift", "Models/RoutePlanningSettings.swift",
         "Models/VisitLog.swift", "Models/PlanStatus.swift", "Models/AnitabiSourceKey.swift", "Models/AnitabiSpotCandidate.swift",
         "ViewModels/OngoingViewModel.swift", "ViewModels/PilgrimageCameraViewModel.swift", "Services/PlanStatusSaveService.swift",
         "Services/VisitLogSaveService.swift", "Services/PilgrimageStore.swift", "Services/PlanSaveService.swift", "Utilities/PlanMapLayout.swift",

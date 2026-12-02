@@ -25,6 +25,7 @@ final class PilgrimageSpot {
     var sourceAnimeTitle: String?
     var anitabiOrigin: String?
     var anitabiOriginURL: String?
+    var routePlanningID: UUID?
 
     var anitabiSourceKey: AnitabiSourceKey? {
         guard let anitabiBangumiID, let anitabiPointID else { return nil }
