@@ -28,7 +28,7 @@ nonisolated enum ClusterPlanner {
         let transfer: (Int, Int, Int) -> (minutes: Int, walking: Int)?
     }
 
-    struct Settings {
+    struct Settings: Sendable {
         var maximumLeg = 12
         var maximumClusterWalk = 30
         var preferredDiameter = 25
@@ -45,7 +45,7 @@ nonisolated enum ClusterPlanner {
         case greedy, sequential, spatialSequential, multiOrderSequential, hierarchical
     }
 
-    struct Result {
+    struct Result: Sendable {
         let groups: [[Int]]
         let violations: [String]
         let walking: Int
@@ -58,7 +58,7 @@ nonisolated enum ClusterPlanner {
         let objective: Double
     }
 
-    struct Run {
+    struct Run: Sendable {
         let result: Result
         let evaluations: Int
         let exhausted: Bool

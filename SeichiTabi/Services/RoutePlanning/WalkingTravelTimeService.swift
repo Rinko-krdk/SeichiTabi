@@ -2,7 +2,7 @@ import Foundation
 
 @MainActor
 struct WalkingTravelTimeService {
-    private static let timeout: TimeInterval = 15
+    nonisolated private static let timeout: TimeInterval = 15
     private static let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = timeout
@@ -50,7 +50,7 @@ struct WalkingTravelTimeService {
         return estimates
     }
 
-    struct Matrix {
+    nonisolated struct Matrix {
         private let legs: Set<WalkingTravelTime.Leg>
         private let sources: [SpotCoordinate]
         private let targets: [SpotCoordinate]
@@ -66,7 +66,7 @@ struct WalkingTravelTimeService {
                 sources: sources.map { .init(lat: $0.latitude, lon: $0.longitude) },
                 targets: targets.map { .init(lat: $0.latitude, lon: $0.longitude) }
             )
-            let json = String(decoding: try JSONEncoder().encode(payload), as: UTF8.self)
+            let json = String(decoding: try Self.encoder().encode(payload), as: UTF8.self)
             guard var parts = URLComponents(url: endpoint, resolvingAgainstBaseURL: false) else {
                 throw WalkingTravelTime.Failure.configurationUnavailable
             }
@@ -103,6 +103,35 @@ struct WalkingTravelTimeService {
             return estimates
         }
 
+        /// M2 retains physical distance; the existing ETA-only API remains unchanged.
+        func costs(from data: Data) throws -> [WalkingTravelTime.Leg: WalkingRouting.State] {
+            let response = try JSONDecoder().decode(Response.self, from: data)
+            guard response.units == nil || response.units == "kilometers" else {
+                throw WalkingRouting.Failure.malformedResponse
+            }
+            var states: [WalkingTravelTime.Leg: WalkingRouting.State] = [:]
+            var seen: Set<WalkingTravelTime.Leg> = []
+            for row in response.rows {
+                for decoded in row.value ?? [] {
+                    guard let cell = decoded.value, sources.indices.contains(cell.fromIndex),
+                          targets.indices.contains(cell.toIndex) else { continue }
+                    let leg = WalkingTravelTime.Leg(from: sources[cell.fromIndex], to: targets[cell.toIndex])
+                    guard legs.contains(leg) else { continue }
+                    guard seen.insert(leg).inserted else { states[leg] = .unknown; continue }
+                    if cell.estimate == .unreachable { states[leg] = .unreachable }
+                    else if let seconds = cell.seconds, let distance = cell.distance {
+                        let cost = WalkingRouting.Cost(seconds: seconds, metres: distance * 1000)
+                        states[leg] = cost.isValid ? .known(cost) : .unknown
+                    } else { states[leg] = .unknown }
+                }
+            }
+            return states
+        }
+
+        private static func encoder() -> JSONEncoder {
+            let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys; return encoder
+        }
+
         private static func unique(_ points: [SpotCoordinate]) -> [SpotCoordinate] {
             var seen: Set<SpotCoordinate> = []
             return points.filter { seen.insert($0).inserted }
@@ -122,9 +151,11 @@ struct WalkingTravelTimeService {
 
         private struct Response: Decodable {
             let rows: [MatrixValue<[MatrixValue<Cell>]>]
+            let units: String?
 
             enum CodingKeys: String, CodingKey {
                 case rows = "sources_to_targets"
+                case units
             }
         }
 
@@ -140,21 +171,27 @@ struct WalkingTravelTimeService {
             let fromIndex: Int
             let toIndex: Int
             let estimate: RoutePlanningProblem.TravelTime
+            let seconds: Double?
+            let distance: Double?
 
             enum CodingKeys: String, CodingKey {
                 case fromIndex = "from_index"
                 case toIndex = "to_index"
-                case time
+                case time, distance
             }
 
             init(from decoder: Decoder) throws {
                 let values = try decoder.container(keyedBy: CodingKeys.self)
                 fromIndex = try values.decode(Int.self, forKey: .fromIndex)
                 toIndex = try values.decode(Int.self, forKey: .toIndex)
+                distance = try? values.decode(Double.self, forKey: .distance)
                 if try values.decodeNil(forKey: .time) {
+                    seconds = nil
                     estimate = .unreachable
                 } else {
-                    estimate = try WalkingTravelTime.rounded(seconds: values.decode(Double.self, forKey: .time))
+                    let value = try values.decode(Double.self, forKey: .time)
+                    seconds = value
+                    estimate = try WalkingTravelTime.rounded(seconds: value)
                 }
             }
         }

@@ -1,0 +1,66 @@
+[
+  {
+    "case" : "akihabara",
+    "geometry_failure" : "none",
+    "geometry_http_requests" : 1,
+    "geometry_network_ms" : 460.66999435424805,
+    "geometry_points" : 27,
+    "matrix_elements" : 2,
+    "matrix_http_requests" : 1,
+    "matrix_network_ms" : 1558.6979389190674,
+    "route_metres" : 332,
+    "route_seconds" : 248.06999999999999,
+    "states" : [
+      "known(main.WalkingRouting.Cost(seconds: 248.0, metres: 332.0))",
+      "known(main.WalkingRouting.Cost(seconds: 389.0, metres: 512.0))"
+    ]
+  },
+  {
+    "case" : "kanazawa",
+    "geometry_failure" : "none",
+    "geometry_http_requests" : 1,
+    "geometry_network_ms" : 368.0260181427002,
+    "geometry_points" : 94,
+    "matrix_elements" : 2,
+    "matrix_http_requests" : 1,
+    "matrix_network_ms" : 379.07898426055908,
+    "route_metres" : 2129,
+    "route_seconds" : 1606.3209999999999,
+    "states" : [
+      "known(main.WalkingRouting.Cost(seconds: 1606.0, metres: 2129.0))",
+      "known(main.WalkingRouting.Cost(seconds: 1764.0, metres: 2330.0))"
+    ]
+  },
+  {
+    "case" : "numazu",
+    "geometry_failure" : "none",
+    "geometry_http_requests" : 1,
+    "geometry_network_ms" : 474.4340181350708,
+    "geometry_points" : 42,
+    "matrix_elements" : 2,
+    "matrix_http_requests" : 1,
+    "matrix_network_ms" : 382.17604160308838,
+    "route_metres" : 904,
+    "route_seconds" : 666.553,
+    "states" : [
+      "known(main.WalkingRouting.Cost(seconds: 666.0, metres: 904.0))",
+      "known(main.WalkingRouting.Cost(seconds: 1736.0, metres: 2388.0))"
+    ]
+  },
+  {
+    "case" : "toyama",
+    "geometry_failure" : "none",
+    "geometry_http_requests" : 1,
+    "geometry_network_ms" : 359.58898067474365,
+    "geometry_points" : 50,
+    "matrix_elements" : 2,
+    "matrix_http_requests" : 1,
+    "matrix_network_ms" : 374.70698356628418,
+    "route_metres" : 966,
+    "route_seconds" : 718.96100000000001,
+    "states" : [
+      "known(main.WalkingRouting.Cost(seconds: 718.0, metres: 966.0))",
+      "known(main.WalkingRouting.Cost(seconds: 2054.0, metres: 2843.0))"
+    ]
+  }
+]

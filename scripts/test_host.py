@@ -16,6 +16,8 @@ def main():
     sources = [
         "Services/RoutePlanning/RoutePlanningProblem.swift", "Services/RoutePlanning/RouteEvaluator.swift",
         "Services/RoutePlanning/ClusterPlanner.swift", "Services/RoutePlanning/RoutePlanner.swift", "Services/RoutePlanning/RoutePlanningSnapshot.swift",
+        "Services/RoutePlanning/WalkingRouting.swift", "Services/RoutePlanning/WalkingHTTPClient.swift",
+        "Services/RoutePlanning/ValhallaWalkingProvider.swift", "Services/RoutePlanning/WalkingClusterPipeline.swift",
         "Services/RoutePlanning/WalkingTravelTime.swift", "Services/RoutePlanning/WalkingTravelTimeService.swift",
         "ViewModels/RoutePlanningDraft.swift", "ViewModels/RoutePlanningViewModel.swift", "Utilities/RouteClock.swift",
         "Models/PilgrimagePlan.swift", "Models/PilgrimageSpot.swift", "Models/RoutePlanningSettings.swift",
@@ -30,7 +32,7 @@ def main():
         "ViewModels/SpotMapPickerViewModel.swift", "Services/MapLocationService.swift", "Services/AppleMapsLinkService.swift", "Services/SpotPhotoEncoding.swift", "Services/VisitComparisonService.swift",
     ]
     tests = [
-        "ClusterPlannerTests.swift", "RoutePlanningTests.swift", "RoutePlanningViewModelTests.swift", "WalkingTravelTimeTests.swift",
+        "WalkingRoutingTests.swift", "ClusterPlannerTests.swift", "RoutePlanningTests.swift", "RoutePlanningViewModelTests.swift", "WalkingTravelTimeTests.swift",
         "OngoingTests.swift", "OngoingMigrationTests.swift", "BackupTests.swift", "VisitDataCleanupTests.swift",
         "PlanMapLayoutTests.swift", "VisitLogTests.swift", "VisitLogMigrationTests.swift",
         "PersistenceIntegrityTests.swift", "EditorAutosaveTests.swift", "CoordinateImportTests.swift", "DeletionMigrationTests.swift",

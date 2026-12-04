@@ -14,6 +14,12 @@ Views use `@Query`, environment ModelContext, bindings and direct model mutation
 
 Services handle external interactions. `PilgrimageImportRepository` is currently a DTO-to-domain mapper, not a database repository. Components provide shared cards/statistics/delete confirmation; Utilities contains presentation support.
 
+## Hierarchical walking pipeline (M1–M2, awaiting review)
+
+The existing route screen still uses WalkingTravelTimeService and RoutePlanningViewModel. The independent WalkingClusterPipeline acquires directed pedestrian costs through WalkingRoutingProvider, runs the bounded M1 ClusterPlanner, refines missing connections outside search, validates selected walking legs, then fetches only selected route geometry. ValhallaWalkingProvider reuses the old Matrix adapter and keeps provider DTOs separate from seconds/metres and explicit unknown/unreachable/temporary-failure states. WalkingHTTPClient owns bounded requests, retries, deduplication and cancellation; WalkingClusterCoordinator runs planning off the main actor and rejects stale generations.
+
+All new matrix and geometry state is temporary. Fixed-cluster recalculation preserves membership/order and uses RouteEvaluator with explicit entry/exit points and entry time. The current research pipeline retains all included optional spots and uses injected, unverified inter-cluster costs. It has not replaced production planning or established daily transportation feasibility. See [M2 results and review guide](../changes/route-planning-redesign/m2-results.md) for evidence and remaining integration prerequisites.
+
 ## Persisted data and state
 
 - PilgrimagePlan: UUID, plan-name string (stored in the legacy animeTitle field), destination, date, note, completion Boolean, hasStarted Boolean (default false), optional cover URL and spots. Its spots relationship explicitly cascades deletion. PlanStatus maps completed first, then hasStarted to ongoing, otherwise pending. Reopening a completed plan resets both flags to pending and preserves visit data.
