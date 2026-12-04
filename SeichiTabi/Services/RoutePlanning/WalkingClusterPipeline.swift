@@ -14,7 +14,7 @@ nonisolated enum WalkingClusterPipeline {
         let departure: Int
         let deadline: Int
         var settings = ClusterPlanner.Settings()
-        var strategy = Strategy.sparse(neighbours: 2, refinementRounds: 2, legsPerRound: 24)
+        var strategy = Strategy.dense
         /// M2 costs are injected simulations, never verified transit schedules.
         let transfer: @Sendable (Int, Int, Int) -> (minutes: Int, walking: Int)?
     }

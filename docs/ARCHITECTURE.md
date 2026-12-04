@@ -14,11 +14,15 @@ Views use `@Query`, environment ModelContext, bindings and direct model mutation
 
 Services handle external interactions. `PilgrimageImportRepository` is currently a DTO-to-domain mapper, not a database repository. Components provide shared cards/statistics/delete confirmation; Utilities contains presentation support.
 
-## Hierarchical walking pipeline (M1–M2, awaiting review)
+## Hierarchical planning pipeline (M1–M3, awaiting review)
 
 The existing route screen still uses WalkingTravelTimeService and RoutePlanningViewModel. The independent WalkingClusterPipeline acquires directed pedestrian costs through WalkingRoutingProvider, runs the bounded M1 ClusterPlanner, refines missing connections outside search, validates selected walking legs, then fetches only selected route geometry. ValhallaWalkingProvider reuses the old Matrix adapter and keeps provider DTOs separate from seconds/metres and explicit unknown/unreachable/temporary-failure states. WalkingHTTPClient owns bounded requests, retries, deduplication and cancellation; WalkingClusterCoordinator runs planning off the main actor and rejects stale generations.
 
 All new matrix and geometry state is temporary. Fixed-cluster recalculation preserves membership/order and uses RouteEvaluator with explicit entry/exit points and entry time. The current research pipeline retains all included optional spots and uses injected, unverified inter-cluster costs. It has not replaced production planning or established daily transportation feasibility. See [M2 results and review guide](../changes/route-planning-redesign/m2-results.md) for evidence and remaining integration prerequisites.
+
+TransitCostProvider separates exact direction/date queries, door-to-door estimates, provenance and explicit failures. MapKitTransitProvider uses calculateETA and leaves coverage validation flags off pending iPhone evidence. TransitCostBroker owns framework request scheduling, cancellation and retries; it is separate from the HTTP-specific walking transport. GlobalScheduleEvaluator is pure and advances walking, opening waits, visits, buffers and actual-time transfers. TransitSchedulePipeline acquires only the next required cost outside optimisation, then optionally samples bounded diagnostic departure times. Session-bound previous estimates can be reused only for an identical query and broker session.
+
+HierarchicalJourneyPlanner is an explicit initial-generation/global-preview bridge from M2 to M3. Ordinary recalculation keeps the supplied arrangement; a proposal that violates locked clusters is rejected without replacing it. Simulated, unvalidated, user-provided and unavailable transportation remain distinct. No transit geometry, timetable reconstruction or persistent ETA cache is introduced. See [M3 results](../changes/route-planning-redesign/m3-results.md) and [device validation](../changes/route-planning-redesign/m3-mapkit-validation.md). The existing production entry point is still unchanged.
 
 ## Persisted data and state
 

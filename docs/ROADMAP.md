@@ -17,6 +17,12 @@ The [interaction specification](../changes/route-planning-interaction.md) define
 - **Release configuration.** The checked-in Release matrix URL is empty. Shipping live walking estimates requires selecting and configuring a Release endpoint, then verifying generation from a build using that endpoint. [Build settings](../README.md#environment)
 - **Later scope.** Persisting additional route constraints or results, map polylines and additional travel modes remain later milestones.
 
+## Hierarchical route redesign — M3 awaiting review
+
+M2 is accepted as the current development baseline; human M1/M2 review remains pending. M3 adds a replaceable TransitCostProvider, a native MapKit ETA adapter disabled from verified status by default, manual and explicitly simulated costs, exact-time query orchestration, and a pure global schedule evaluator. Ordinary recalculation preserves cluster membership/order; explicit global proposals preserve locked arrangements. Small walking instances now default to dense acquisition, retaining sparse/refinement as explicit alternatives without a new production size threshold.
+
+Host regression and generic iOS test-target compilation passed. The offline benchmark covers low-frequency missed departures, unchanged arrival after visit extension, windows/deadlines, failures, manual costs and bounded sampling. MapKit iPhone coverage and timetable sensitivity remain unverified: follow the [device procedure](../changes/route-planning-redesign/m3-mapkit-validation.md). The [M3 report](../changes/route-planning-redesign/m3-results.md) separates simulated evidence from SDK compilation. Next: developer code review and device results before M4 integration. Production generation, persistence and UI remain unchanged; M4 has not started.
+
 ## Completed and verified
 
 - Repository audit: Debug simulator build passed on Xcode 27.0; the template `SeichiTabiTests/example()` ran successfully on an iOS 26.5 simulator. This verifies toolchain/test entry, not business behavior. UI tests and coverage measurement were not run.

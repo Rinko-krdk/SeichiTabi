@@ -52,3 +52,14 @@ M2 已实现独立的 WalkingRoutingProvider、ValhallaWalkingProvider、Walking
 独立簇重算当前固定成员与顺序，复用 RouteEvaluator，返回局部 itinerary。自动分组仍保留全部已选站，主动可选站取舍未并入 M1；这项限制不改变 HR-3 的最终预期。M2 的 walkingValidated 仅表示所选步行段通过当前成本校验，交通状态仍未验证。已知不可达的非路径反向点对不构成路径硬冲突，但会限制直径评分。
 
 真实 API 小样本、矩形请求开销、部署限制和其余 M3 前置条件见 [M2 结果](m2-results.md)。本轮未获得发布服务容量、永久缓存或数据存储的额外授权，所有新路由数据仅在操作内保留。
+
+
+## M3 实施后的接口澄清
+
+M2 基线已获接受，M3 使用 TransitCostProvider 的精确有向日期查询、MapKit ETA／手填／明确模拟来源，配合纯 GlobalScheduleEvaluator 与搜索外 TransitSchedulePipeline。单次实际查询按上一段抵达及缓冲计算，不使用簇中心或时间桶替代；缺失后下游保持未知。arrive-by 在 provider 接口与独立探查支持，整日时间表仍向前推进并校验截止，不反推完整交通时刻表。
+
+新步行 Request 缺省改为 dense，稀疏及补查仍是显式替代策略；没有依据五点基准制定任意生产点数切换阈值。MapKit 原生适配器默认未验证，真机证据与模拟、编译证据分开；失败和低频额外采样有明确边界。
+
+普通重算保持给定安排，并且只在相同规划／broker 会话中复用相同方向和绝对时刻的 ETA。显式全局候选不得覆盖锁定簇。生成候选仍沿用 M1 显式注入成本，实际 ETA 用于最终时刻校验；尚未声称按真实公交成本找到全局最优分组。消费层必须区分已拒绝候选的 walking 输出与保留安排的 schedule.input，不得混用其几何。
+
+验证与剩余 M4 条件见 [M3 结果](m3-results.md)。本轮不切换生产入口，不保存 SDK 响应，也不引入公交导航或轨迹。

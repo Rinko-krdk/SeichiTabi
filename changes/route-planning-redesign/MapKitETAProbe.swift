@@ -41,20 +41,20 @@ struct ProbeRoute: Identifiable {
 }
 
 enum ProbeMode: String, CaseIterable {
-    case depart, arrive, now, walk
+    case depart, arrive, now, walk, walkDepart, walkArrive
 
-    var transportType: MKDirectionsTransportType { self == .walk ? .walking : .transit }
+    var transportType: MKDirectionsTransportType { [.walk,.walkDepart,.walkArrive].contains(self) ? .walking : .transit }
 
     func apply(_ date: Date?, to request: MKDirections.Request) {
         request.transportType = transportType
         switch self {
-        case .depart: request.departureDate = date
-        case .arrive: request.arrivalDate = date
+        case .depart, .walkDepart: request.departureDate = date
+        case .arrive, .walkArrive: request.arrivalDate = date
         case .now, .walk: break
         }
     }
 
-    var needsTime: Bool { self == .depart || self == .arrive }
+    var needsTime: Bool { [.depart,.arrive,.walkDepart,.walkArrive].contains(self) }
 }
 
 struct ProbeResult: Encodable {
@@ -62,6 +62,13 @@ struct ProbeResult: Encodable {
     let mode: String
     let os: String
     let requestedTime: Date?
+    var requestID = UUID()
+    var recordedAt = Date()
+    var apiInvocations = 0
+    var origin: [Double] = []
+    var destination: [Double] = []
+    var timeout = false
+    var cancelled = false
     var elapsedSeconds = 0.0
     var returnedTransportType: UInt?
     var expectedDeparture: Date?
@@ -93,8 +100,20 @@ func runProbe(route: ProbeRoute, mode: ProbeMode, time: Date?) async -> ProbeRes
     let directions = MKDirections(request: request)
     var result = ProbeResult(route: route.id, mode: mode.rawValue,
         os: ProcessInfo.processInfo.operatingSystemVersionString, requestedTime: time)
+    result.origin = [route.source.latitude,route.source.longitude]
+    result.destination = [route.destination.latitude,route.destination.longitude]
+    var requestIssued = false
+    var timedOut = false
+    let deadline = Task { @MainActor in
+        do { try await Task.sleep(for:.seconds(20)); timedOut = true; directions.cancel() } catch {}
+    }
+    defer { deadline.cancel() }
     do {
-        let response = try await directions.calculateETA()
+        let response = try await withTaskCancellationHandler {
+            try Task.checkCancellation()
+            requestIssued = true
+            return try await directions.calculateETA()
+        } onCancel: { Task { @MainActor in directions.cancel() } }
         result.returnedTransportType = response.transportType.rawValue
         result.expectedDeparture = response.expectedDepartureDate
         result.expectedArrival = response.expectedArrivalDate
@@ -106,6 +125,9 @@ func runProbe(route: ProbeRoute, mode: ProbeMode, time: Date?) async -> ProbeRes
         result.errorCode = failure.code
         result.errorDescription = failure.localizedDescription
     }
+    result.apiInvocations = requestIssued ? 1 : 0
+    result.timeout = timedOut
+    result.cancelled = Task.isCancelled
     result.elapsedSeconds = ProcessInfo.processInfo.systemUptime - started
     return result
 }
@@ -131,7 +153,7 @@ struct ProbeCLI {
             }
             return
         }
-        let usage = "Usage: probe --list | --check-links | [--dry-run] <route> <depart|arrive|now|walk> [ISO-8601 date with offset]"
+        let usage = "Usage: probe --list | --check-links | [--dry-run] <route> <depart|arrive|now|walk|walkDepart|walkArrive> [ISO-8601 date with offset]"
         let dryRun = args.first == "--dry-run"
         let inputs = dryRun ? Array(args.dropFirst()) : args
         guard (2...3).contains(inputs.count),
@@ -151,7 +173,7 @@ struct ProbeCLI {
         }
         let result = await runProbe(route: route, mode: mode, time: time)
         print(result.json)
-        exit(result.errorCode == nil ? 0 : 1)
+        exit(result.errorCode == nil && !result.timeout && !result.cancelled ? 0 : 1)
     }
 }
 #elseif os(iOS)
@@ -168,6 +190,8 @@ private struct ProbeScreen: View {
     @State private var time = Date.now
     @State private var output = ""
     @State private var running = false
+    @State private var operation: Task<Void,Never>?
+    @State private var history = ""
 
     var body: some View {
         Form {
@@ -182,7 +206,7 @@ private struct ProbeScreen: View {
                     .environment(\.timeZone, TimeZone(identifier: "Asia/Tokyo") ?? .current)
             }
             if let route = ProbeRoute.routes.first(where: { $0.id == routeID }),
-               let url = route.controlURL(walking: mode == .walk) {
+               let url = route.controlURL(walking: mode.transportType == .walking) {
                 Link("Open Same Endpoints in Apple Maps", destination: url)
             }
             Button("Query ETA") {
@@ -190,15 +214,22 @@ private struct ProbeScreen: View {
                 let requestMode = mode
                 let requestTime = mode.needsTime ? time : nil
                 running = true
-                Task {
+                operation = Task {
                     output = await runProbe(route: route, mode: requestMode, time: requestTime).json
+                    history += output + "\n"
                     running = false
+                    operation = nil
                 }
             }
             .disabled(running)
-            if running { ProgressView() }
+            if running {
+                ProgressView()
+                Button("Cancel Query") { operation?.cancel() }
+            }
+            if !history.isEmpty { ShareLink("Export JSON Lines",item:history) }
             if !output.isEmpty { Text(output).font(.footnote.monospaced()).textSelection(.enabled) }
         }
+        .onDisappear { operation?.cancel() }
     }
 }
 #endif
