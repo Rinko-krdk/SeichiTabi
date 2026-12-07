@@ -4,5 +4,7 @@
 <dict>
     <key>ValhallaMatrixURL</key>
     <string>$(SEICHITABI_VALHALLA_MATRIX_URL)</string>
+    <key>ValhallaRouteURL</key>
+    <string>$(SEICHITABI_VALHALLA_ROUTE_URL)</string>
 </dict>
 </plist>
