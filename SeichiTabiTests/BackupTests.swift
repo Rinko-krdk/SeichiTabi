@@ -78,11 +78,11 @@ struct BackupTests {
             #expect(plans.first { $0.animeTitle == "Pending" }?.status == .pending)
             let spot = try #require(plan.spots.first { $0.name == "Station" })
             #expect(spot.routePlanningID == routeSpotID)
-            let candidate = RoutePlanningDraft.Candidate(id: routeSpotID, name: spot.name,
-                coordinate: .init(latitude: spot.latitude, longitude: spot.longitude))
-            let draft = RoutePlanningDraft(tripDate: plan.date, candidates: [candidate],
-                                           settings: try plan.readRoutePlanningSettings())
-            #expect(draft.finish.choice == .returnToStart && draft.resolvedFinish.choice == .spot(routeSpotID))
+            let location = SpotCoordinate(latitude: spot.latitude, longitude: spot.longitude)
+            let planner = SpatialRouteModel(places: [.init(id: routeSpotID, name: spot.name, coordinate: location)],
+                settings: try plan.readRoutePlanningSettings(),
+                provider: ValhallaWalkingProvider(matrixURL: nil, routeURL: nil))
+            #expect(planner.finish == .returnToStart && planner.coordinate(for: planner.finish) == location)
             let sourceSpot = try #require(original.spots.first { $0.name == "Station" })
             #expect(spot.address == sourceSpot.address && spot.note == nil)
             #expect(spot.latitude == 35.5 && spot.longitude == 139.5 && spot.isFavorite && !spot.isVisited)

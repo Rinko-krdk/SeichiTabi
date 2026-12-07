@@ -6,17 +6,17 @@ This is maintained project state, not a session journal. Status is based on sour
 
 SeichiTabi helps anime pilgrims turn a list of places into a feasible day. The primary flow is **find places → set constraints → review and adjust the route → check in**. Anitabi and Apple Maps support discovery and coordinate entry. One-tap check-in records the date and updates trip progress.
 
-## Active Development — Spatial pilgrimage planning preview
+## Active Development — Pilgrimage Planning
 
-The developer approved spatial-first planning. Plan Detail exposes **Preview Pilgrimage Planning** alongside **Plan Route**. The spatial preview recommends walking groups, keeps user edits and locks during refresh, previews reoptimization before applying it, shows known walking costs and route geometry, and opens external maps between groups. Saved arrangements preserve existing route settings. Backups carry v3 only when they contain a spatial arrangement.
+The developer reported completing iPhone verification and approved the switch. Plan Detail opens **Pilgrimage Planning** as the default route workflow. It supports up to ten stops per recommendation. The legacy timetable workflow is retired; existing route data and backup formats remain readable.
 
-192 tests across 29 macOS host suites and generic iOS build-for-testing passed. The offline benchmark covers 5-point exhaustive comparisons, 10/20/50-point scenarios and a 100-point stress case. The preview supports up to 10 points per recommendation pending device and provider validation. The default-entry switch and legacy timetable retirement follow acceptance. [Behavior and acceptance](../changes/spatial-pilgrimage-planning/proposal.md) · [Benchmark](../changes/spatial-pilgrimage-planning/benchmark-results.md) · [Remaining checks](../changes/spatial-pilgrimage-planning/tasks.md)
+Production Valhalla matrix and geometry endpoint configuration, attribution and capacity still need confirmation for release. [Behavior](../changes/spatial-pilgrimage-planning/proposal.md) · [Benchmark](../changes/spatial-pilgrimage-planning/benchmark-results.md) · [Acceptance record](../changes/spatial-pilgrimage-planning/tasks.md)
 
 <a id="active-development--single-day-route-planning"></a>
 
-## Current implementation — Single-day walking route planning
+## Historical implementation — Single-day walking route planning
 
-The [interaction specification](../changes/route-planning-interaction.md) defines the walking release. Plan Detail opens **Plan Route** to edit trip times, endpoints and constraints for up to five included candidates. Generation uses a Valhalla pedestrian matrix with the exact solver from the [offline prototype](../changes/route-planning-prototype.md). The itinerary presents timed visits and omitted optional candidates. Start, finish, departure and latest arrival are saved per plan. Stop constraints, the selected time zone and the itinerary are session-only.
+The [interaction specification](../changes/route-planning-interaction.md) records the retired walking release. Plan Detail opened **Plan Route** to edit trip times, endpoints and constraints for up to five included candidates. Generation uses a Valhalla pedestrian matrix with the exact solver from the [offline prototype](../changes/route-planning-prototype.md). The itinerary presents timed visits and omitted optional candidates. Start, finish, departure and latest arrival are saved per plan. Stop constraints, the selected time zone and the itinerary are session-only.
 
 - **Recorded verification for `bad5701`.** The macOS host run passed 143 tests across 24 suites. The Debug generic iOS Simulator-target `build-for-testing`, configured Release build and `git diff --check` passed. The built bundles contained the expected Valhalla endpoint settings.
 - **Route settings verification.** The macOS host run passed 145 tests across 24 suites, including the prior store upgrade, save and reopen, failure recovery, Spot deletion and backup round-trip. Generic iOS Simulator-target `build-for-testing` passed. The developer accepted route settings persistence on 2026-12-03. Device and individual scenario results were unrecorded.
@@ -25,13 +25,13 @@ The [interaction specification](../changes/route-planning-interaction.md) define
 - **Release configuration.** The checked-in Release matrix URL is empty. Shipping live walking estimates requires selecting and configuring a Release endpoint, then verifying generation from a build using that endpoint. [Build settings](../README.md#environment)
 - **Later scope.** Persisting additional route constraints or results, map polylines and additional travel modes remain later milestones.
 
-## Hierarchical route redesign — M4 preview awaiting acceptance
+## Historical implementation — M1–M4 timetable previews
 
 M2 is accepted as the current development baseline; human M1/M2 review remains pending. M3 adds a replaceable TransitCostProvider, a native MapKit ETA adapter disabled from verified status by default, manual and explicitly simulated costs, exact-time query orchestration, and a pure global schedule evaluator. Ordinary recalculation preserves cluster membership/order; explicit global proposals preserve locked arrangements. Small walking instances now default to dense acquisition, retaining sparse/refinement as explicit alternatives without a new production size threshold.
 
 M3 host regression and generic iOS test-target compilation passed. Its offline benchmark covers low-frequency missed departures, windows/deadlines, failures, manual costs and bounded sampling. MapKit iPhone coverage and timetable sensitivity remain unverified. The [M3 report](../changes/route-planning-redesign/m3-results.md) and [device procedure](../changes/route-planning-redesign/m3-mapkit-validation.md) record the evidence and open checks.
 
-M4 adds **Preview Grouped Route** in the existing Plan Route form. It shows walking groups, transfers and estimate sources, supports retry and manual transfer durations, and opens Apple Maps or Google Maps with each connection's endpoints. MapKit estimates remain unverified pending device evidence. **Generate Route** still opens the walking itinerary. Device acceptance and M5's editing, storage and default-entry switch remain pending. [M4 acceptance checklist](../changes/route-planning-redesign/tasks.md#m4-分层预览实施进度)
+M4 added a grouped timetable preview alongside the original walking route. Its code, tests and dependencies can be inspected at `f578a33`. The [M4 acceptance checklist](../changes/route-planning-redesign/tasks.md#m4-分层预览实施进度) records the original scope and verification.
 
 ## Completed and verified
 

@@ -10,21 +10,11 @@ import shutil
 import subprocess
 import tempfile
 
-
 def main():
     repository = Path(__file__).resolve().parents[1]
     sources = [
-        "Services/RoutePlanning/RoutePlanningProblem.swift", "Services/RoutePlanning/RouteEvaluator.swift",
-        "Services/RoutePlanning/ClusterPlanner.swift", "Services/RoutePlanning/RoutePlanner.swift", "Services/RoutePlanning/RoutePlanningSnapshot.swift",
-        "Services/RoutePlanning/SimulatedTransitProvider.swift", "Services/RoutePlanning/TransitRouting.swift", "Services/RoutePlanning/TransitCostBroker.swift",
-        "Services/RoutePlanning/MapKitTransitProvider.swift", "Services/RoutePlanning/GlobalScheduleEvaluator.swift",
-        "Services/RoutePlanning/RouteMapLink.swift", "Services/RoutePlanning/GroupedRoutePreview.swift", "ViewModels/GroupedRoutePreviewModel.swift",
-        "Services/RoutePlanning/TransitSchedulePipeline.swift", "Services/RoutePlanning/HierarchicalJourneyPlanner.swift",
-        "Services/RoutePlanning/WalkingRouting.swift", "Services/RoutePlanning/WalkingHTTPClient.swift",
-        "Services/RoutePlanning/ValhallaWalkingProvider.swift", "Services/RoutePlanning/WalkingClusterPipeline.swift",
-        "Services/RoutePlanning/WalkingTravelTime.swift", "Services/RoutePlanning/WalkingTravelTimeService.swift",
-        "ViewModels/RoutePlanningDraft.swift", "ViewModels/RoutePlanningViewModel.swift", "Utilities/RouteClock.swift",
-        "Models/SpatialRouteArrangement.swift", "Services/RoutePlanning/SpatialRoutePlanner.swift", "ViewModels/SpatialRouteModel.swift",
+        "Services/RoutePlanning/RouteMapLink.swift", "Services/RoutePlanning/ValhallaMatrix.swift", "Services/RoutePlanning/WalkingRouting.swift", "Services/RoutePlanning/WalkingHTTPClient.swift",
+        "Services/RoutePlanning/ValhallaWalkingProvider.swift", "Models/SpatialRouteArrangement.swift", "Services/RoutePlanning/SpatialRoutePlanner.swift", "ViewModels/SpatialRouteModel.swift",
         "Models/PilgrimagePlan.swift", "Models/PilgrimageSpot.swift", "Models/RoutePlanningSettings.swift",
         "Models/VisitLog.swift", "Models/PlanStatus.swift", "Models/AnitabiSourceKey.swift", "Models/AnitabiSpotCandidate.swift",
         "ViewModels/OngoingViewModel.swift", "ViewModels/PilgrimageCameraViewModel.swift", "Services/PlanStatusSaveService.swift",
@@ -37,8 +27,7 @@ def main():
         "ViewModels/SpotMapPickerViewModel.swift", "Services/MapLocationService.swift", "Services/AppleMapsLinkService.swift", "Services/SpotPhotoEncoding.swift", "Services/VisitComparisonService.swift",
     ]
     tests = [
-        "SpatialRouteTests.swift", "GroupedRoutePreviewTests.swift", "TransitScheduleTests.swift", "WalkingRoutingTests.swift", "ClusterPlannerTests.swift", "RoutePlanningTests.swift", "RoutePlanningViewModelTests.swift", "WalkingTravelTimeTests.swift",
-        "OngoingTests.swift", "OngoingMigrationTests.swift", "BackupTests.swift", "VisitDataCleanupTests.swift",
+        "SpatialRouteTests.swift", "ValhallaMatrixTests.swift", "RouteMapLinkTests.swift", "WalkingRoutingTests.swift", "OngoingTests.swift", "OngoingMigrationTests.swift", "BackupTests.swift", "VisitDataCleanupTests.swift",
         "PlanMapLayoutTests.swift", "VisitLogTests.swift", "VisitLogMigrationTests.swift",
         "PersistenceIntegrityTests.swift", "EditorAutosaveTests.swift", "CoordinateImportTests.swift", "DeletionMigrationTests.swift",
         "AnitabiImportTests.swift", "ImportSourceMigrationTests.swift", "AnitabiDetailsTests.swift", "AttributionMigrationTests.swift", "SpotNoteMigrationTests.swift", "SpotMapPickerTests.swift", "AppleMapsLinkTests.swift", "SpotPhotoTests.swift",

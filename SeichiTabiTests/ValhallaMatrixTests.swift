@@ -3,26 +3,19 @@ import Testing
 @testable import SeichiTabi
 
 @MainActor
-struct WalkingTravelTimeTests {
+struct ValhallaMatrixTests {
     @Test(arguments: [
         (0.0, 0), (Double.leastNonzeroMagnitude, 1), (1.0, 1), (60.0, 1), (60.1, 2), (121.0, 3)
     ])
-    func roundsWalkingSecondsUp(_ seconds: TimeInterval, _ minutes: Int) throws {
-        #expect(try WalkingTravelTime.rounded(seconds: seconds) == .minutes(minutes))
-    }
-
-    @Test(arguments: [-1.0, Double.nan, .infinity, .greatestFiniteMagnitude])
-    func invalidTravelTimesFail(_ seconds: TimeInterval) {
-        #expect(throws: WalkingTravelTime.Failure.invalidTravelTime) {
-            try WalkingTravelTime.rounded(seconds: seconds)
-        }
+    func roundsWalkingSecondsUp(_ seconds: TimeInterval, _ minutes: Int) {
+        #expect(WalkingRouting.Cost(seconds: seconds, metres: 0).minutes == minutes)
     }
 
     @Test func matrixRequestBatchesDistinctCoordinatesWithoutPlaceNames() throws {
         let a = SpotCoordinate(latitude: 35.68135, longitude: 139.76564)
         let b = SpotCoordinate(latitude: 35.68477, longitude: 139.75889)
         let c = SpotCoordinate(latitude: 35.68312, longitude: 139.76391)
-        let matrix = WalkingTravelTimeService.Matrix(legs: [
+        let matrix = ValhallaMatrix(legs: [
             .init(from: a, to: b), .init(from: b, to: a), .init(from: a, to: c)
         ])
 
@@ -55,10 +48,10 @@ struct WalkingTravelTimeTests {
         let b = SpotCoordinate(latitude: 35.68477, longitude: 139.75889)
         let c = SpotCoordinate(latitude: 35.68312, longitude: 139.76391)
         let d = SpotCoordinate(latitude: 35.68908, longitude: 139.76293)
-        let forward = WalkingTravelTime.Leg(from: a, to: b)
-        let reverse = WalkingTravelTime.Leg(from: b, to: a)
-        let unreachable = WalkingTravelTime.Leg(from: b, to: c)
-        let matrix = WalkingTravelTimeService.Matrix(legs: [
+        let forward = WalkingRouting.Leg(from: a, to: b)
+        let reverse = WalkingRouting.Leg(from: b, to: a)
+        let unreachable = WalkingRouting.Leg(from: b, to: c)
+        let matrix = ValhallaMatrix(legs: [
             forward, reverse, .init(from: a, to: c), unreachable,
             .init(from: c, to: a), .init(from: d, to: a), .init(from: d, to: b)
         ])
@@ -67,7 +60,7 @@ struct WalkingTravelTimeTests {
             [{"from_index":0,"to_index":0,"time":1085,"distance":1.321},
              {"from_index":0,"to_index":2},
              {"from_index":0,"to_index":1,"time":0}],
-            [{"from_index":1,"to_index":1,"time":120.1},
+            [{"from_index":1,"to_index":1,"time":120.1,"distance":0.1},
              {"from_index":1,"to_index":2,"time":null}],
             [{"from_index":2,"to_index":1,"time":-5},
              {"from_index":2,"to_index":9,"time":90}],
@@ -76,18 +69,21 @@ struct WalkingTravelTimeTests {
         ]}
         """.utf8)
 
-        #expect(try matrix.estimates(from: data) == [
-            forward: .minutes(19), reverse: .minutes(3), unreachable: .unreachable
+        #expect(try matrix.costs(from: data) == [
+            forward: .known(.init(seconds: 1085, metres: 1321)),
+            reverse: .known(.init(seconds: 120.1, metres: 100)),
+            unreachable: .unreachable,
+            .init(from: c, to: a): .unknown
         ])
     }
 
     @Test(arguments: ["", "http://example.com/sources_to_targets", "https://example.com/path#fragment"])
-    func missingOrUnsuitableEndpointFailsWithoutNetwork(_ endpoint: String) async {
-        let service = WalkingTravelTimeService(endpoint: endpoint)
-        let leg = WalkingTravelTime.Leg(from: .init(latitude: 35, longitude: 139),
-                                       to: .init(latitude: 35.1, longitude: 139.1))
-        await #expect(throws: WalkingTravelTime.Failure.configurationUnavailable) {
-            try await service.estimates(for: [leg])
-        }
+    func missingOrUnsuitableEndpointFailsWithoutNetwork(_ endpoint: String) async throws {
+        let provider = ValhallaWalkingProvider(matrixURL: endpoint, routeURL: nil)
+        let leg = WalkingRouting.Leg(from: .init(latitude: 35, longitude: 139),
+                                     to: .init(latitude: 35.1, longitude: 139.1))
+        let reply = try await provider.matrix([leg])
+        #expect(reply.states[leg] == .temporaryFailure(.configuration))
+        #expect(reply.metrics.httpRequests == 0)
     }
 }

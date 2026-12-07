@@ -9,7 +9,7 @@ app = folder.parents[1] / "SeichiTabi"
 routing = app / "Services" / "RoutePlanning"
 sources = [
     routing / name for name in (
-        "SpatialRoutePlanner.swift", "WalkingRouting.swift", "WalkingTravelTime.swift", "RoutePlanningProblem.swift"
+        "SpatialRoutePlanner.swift", "WalkingRouting.swift"
     )
 ] + [
     app / "Models" / "SpatialRouteArrangement.swift",

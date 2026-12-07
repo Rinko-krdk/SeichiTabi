@@ -1,5 +1,7 @@
 # M3 时刻相关转场实现与评估
 
+本文涉及的已退役源码见 Git 提交 `f578a33`。
+
 状态：awaiting acceptance，供应商无关逻辑与离线验证完成，**M3.0 iPhone 实测仍待开发者执行**。2026-12-04（Asia/Shanghai）。开发者已接受 M2 为当前基线并授权 M3，人类 M1／M2 代码审阅仍待完成。停在 M3 审阅点，没有开始 M4 或切换现有 App 入口。
 
 ## 已实现结构与步行决定
@@ -102,12 +104,12 @@ python3 scripts/test_host.py
 python3 changes/route-planning-redesign/run_m3_benchmark.py --output /private/tmp/seichitabi-m3-offline.json
 ~~~
 
-1. [TransitRouting.swift](../../SeichiTabi/Services/RoutePlanning/TransitRouting.swift)：Query / Timing、Estimate.applies、来源／可靠性／失败与 ManualCost。先确认门到门时间及不补零规则。
-2. [MapKitTransitProvider.swift](../../SeichiTabi/Services/RoutePlanning/MapKitTransitProvider.swift)：原生 Request、Job.run、验证标记和错误映射。calculateETA 不提供详细班次。
-3. [TransitCostBroker.swift](../../SeichiTabi/Services/RoutePlanning/TransitCostBroker.swift)：estimate、pump、request、cancel／finish，关注精确 Query 键、超时子任务和订阅者取消。
-4. [GlobalScheduleEvaluator.swift](../../SeichiTabi/Services/RoutePlanning/GlobalScheduleEvaluator.swift)：validate、move、访问推进和状态汇总。区分已知冲突、未完成、来源未验证和模拟结果。
-5. [TransitSchedulePipeline.swift](../../SeichiTabi/Services/RoutePlanning/TransitSchedulePipeline.swift)：按需查询循环、previous 复用条件、预算和采样优先级，及 Coordinator 的 generation 保护。
-6. [HierarchicalJourneyPlanner.swift](../../SeichiTabi/Services/RoutePlanning/HierarchicalJourneyPlanner.swift)：M2 接续、显式重优化和锁定提案拒绝；随后读 [TransitScheduleTests.swift](../../SeichiTabiTests/TransitScheduleTests.swift) 的低频、手动与锁定案例。
+1. `TransitRouting.swift`：Query / Timing、Estimate.applies、来源／可靠性／失败与 ManualCost。先确认门到门时间及不补零规则。
+2. `MapKitTransitProvider.swift`：原生 Request、Job.run、验证标记和错误映射。calculateETA 不提供详细班次。
+3. `TransitCostBroker.swift`：estimate、pump、request、cancel／finish，关注精确 Query 键、超时子任务和订阅者取消。
+4. `GlobalScheduleEvaluator.swift`：validate、move、访问推进和状态汇总。区分已知冲突、未完成、来源未验证和模拟结果。
+5. `TransitSchedulePipeline.swift`：按需查询循环、previous 复用条件、预算和采样优先级，及 Coordinator 的 generation 保护。
+6. `HierarchicalJourneyPlanner.swift`：M2 接续、显式重优化和锁定提案拒绝；随后读 `TransitScheduleTests.swift` 的低频、手动与锁定案例。
 
 ## M4 前置与剩余限制
 

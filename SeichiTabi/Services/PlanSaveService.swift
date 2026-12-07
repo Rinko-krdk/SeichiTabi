@@ -92,13 +92,6 @@ struct PlanSaveService {
         }
     }
 
-    func saveRouteSettings(_ draft: RoutePlanningDraft, for plan: PilgrimagePlan,
-                           spotsByID: [UUID: PilgrimageSpot], in context: ModelContext) throws {
-        let saved = try plan.readRoutePlanningSettings() ?? RoutePlanningSettings()
-        try saveRouteSettings(draft.updatingSettings(saved), replacing: saved,
-                              for: plan, spotsByID: spotsByID, in: context)
-    }
-
     func saveSpatialRoute(_ arrangement: SpatialRouteArrangement, start: RoutePlanningSettings.Location?,
                           finish: RoutePlanningSettings.Location?, for plan: PilgrimagePlan,
                           spotsByID: [UUID: PilgrimageSpot], in context: ModelContext) throws {

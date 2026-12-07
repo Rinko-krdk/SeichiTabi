@@ -1,5 +1,7 @@
 # 分层巡礼路线规划设计
 
+本文涉及的已退役源码见 Git 提交 `f578a33`。
+
 [行为提案](proposal.md) · [里程碑与验证](tasks.md)
 
 本文记录以时间表为目标的 M1–M4 设计。以空间和步行为目标的预览及其方案见[新设计](../spatial-pilgrimage-planning/design.md)。
@@ -8,10 +10,10 @@
 
 | 入口或组件 | 已核对的实现 | 复用或调整 |
 |---|---|---|
-| Plan Detail、Plan Route | SwiftUI 页持有草稿、时间选择和结果导航。 | 沿用现有入口和输入，结果加入簇、转场与估时状态。 [路线页](../../SeichiTabi/Views/PlanDetail/RoutePlanningView.swift) |
-| 快照、协调器 | 快照携带时区，并校验起终点、行程时分、坐标、候选和访问窗口。ViewModel 汇总有向路段，区分缺失和不可达，有短期估时复用、取消和迟到结果保护。 | 保留快照和生成生命周期。协调器分别处理局部步行与时刻相关的转场。 [快照](../../SeichiTabi/Services/RoutePlanning/RoutePlanningSnapshot.swift) · [协调器](../../SeichiTabi/ViewModels/RoutePlanningViewModel.swift) |
-| 步行估时 | Valhalla 服务批量计算有向步行成本，秒数进位到分钟并校验矩阵响应。当前请求覆盖全局求解可用边。 | 复用请求和解析。分簇阶段决定所需边，并统计实际发送的矩阵元素。 [步行服务](../../SeichiTabi/Services/RoutePlanning/WalkingTravelTimeService.swift) |
-| 优化 | 评估器推进到达、等待、停留和离开，精确搜索有序子集。App 上限五候选，离线精确求解上限九个。 | 作为小簇的带时间窗定向越野模型（OPTW），沿用必访校验、积分和稳定平局规则。全局时间表负责接续。 [评估器](../../SeichiTabi/Services/RoutePlanning/RouteEvaluator.swift) · [求解器](../../SeichiTabi/Services/RoutePlanning/RoutePlanner.swift) · [OPTW 研究](https://biblio.ugent.be/publication/1143660) |
+| Plan Detail、Plan Route | SwiftUI 页持有草稿、时间选择和结果导航。 | 沿用现有入口和输入，结果加入簇、转场与估时状态。 `路线页` |
+| 快照、协调器 | 快照携带时区，并校验起终点、行程时分、坐标、候选和访问窗口。ViewModel 汇总有向路段，区分缺失和不可达，有短期估时复用、取消和迟到结果保护。 | 保留快照和生成生命周期。协调器分别处理局部步行与时刻相关的转场。 `快照` · `协调器` |
+| 步行估时 | Valhalla 服务批量计算有向步行成本，秒数进位到分钟并校验矩阵响应。当前请求覆盖全局求解可用边。 | 复用请求和解析。分簇阶段决定所需边，并统计实际发送的矩阵元素。 `步行服务` |
+| 优化 | 评估器推进到达、等待、停留和离开，精确搜索有序子集。App 上限五候选，离线精确求解上限九个。 | 作为小簇的带时间窗定向越野模型（OPTW），沿用必访校验、积分和稳定平局规则。全局时间表负责接续。 `评估器` · `求解器` · [OPTW 研究](https://biblio.ugent.be/publication/1143660) |
 | 数据与备份 | 基础路线设置是计划上的可选数据字段，Spot 有便于备份恢复的可移植标识。删除 Spot 同时清除端点。 | 继续复用。用户输入和会过期的供应商响应具有不同生命周期，保存新字段前验证兼容性。 [路线设置](../../SeichiTabi/Models/RoutePlanningSettings.swift) · [备份服务](../../SeichiTabi/Services/BackupService.swift) |
 | Google 依赖 | 当前跟踪的 App 和项目配置中未发现 Google Routes SDK、端点或 Key 配置。此前 Google 探查脚本在临时目录且未发出真实请求。 | Google 集成使用公开 Maps HTTPS 跳转。 [Google Maps URLs](https://developers.google.com/maps/documentation/urls/get-started) |
 

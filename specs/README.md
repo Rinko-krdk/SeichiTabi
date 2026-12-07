@@ -2,7 +2,7 @@
 
 本项目使用自定义 Markdown 约定，不依赖 OpenSpec CLI 或其他 SDD 工具。规范按需补齐，当前只覆盖[计划创建与编辑](plan-editing.md)；其他模块仍参考现有架构、路线图及源码，并明确其中尚待确认的行为。
 
-巡礼规划的[空间优先行为规格](../changes/spatial-pilgrimage-planning/proposal.md)位于活动变更中。预览已实施，待验收和获得授权后再按 SDD 流程同步。
+巡礼规划的[空间优先行为规格](../changes/spatial-pilgrimage-planning/proposal.md)位于活动变更中。已通过开发者验收并切换默认入口；按 SDD 流程获得授权后再同步和归档。
 
 ## 文档职责与阅读顺序
 

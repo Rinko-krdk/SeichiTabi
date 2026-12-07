@@ -1,18 +1,18 @@
 # 空间优先巡礼规划设计
 
-状态：空间预览已实现，默认入口待验收切换。术语、验收和决策以[行为规格](proposal.md)为准。
+状态：已切换默认入口并退役时间规划。术语、验收和决策以[行为规格](proposal.md)为准。
 
 ## 现状与影响
 
-本次以 Git HEAD `fc74d08` 的 M1–M3 和工作区已有的 M4 实现为基线。M4 的 186 项／28 套主机测试和通用 iOS 编译是前一轮记录，iPhone 验收尚未完成。
+历史时间规划的最后完整源码、测试与脚本见 Git 提交 `f578a33`。M4 的 186 项／28 套是其历史主机测试记录。
 
 | 范围 | 源码现状 | 拟议处理 |
 |---|---|---|
-| 生产步行入口 | [RoutePlanningView](../../SeichiTabi/Views/PlanDetail/RoutePlanningView.swift) 和 [RoutePlanningSnapshot](../../SeichiTabi/Services/RoutePlanning/RoutePlanningSnapshot.swift) 要求显式端点和日期时分。旧求解器依据停留、窗口、必访与可选积分生成时间表。 | 保持 Plan Detail 的入口。用地点选择、步行偏好和可选端点作为空间草稿。最终切换时撤掉旧时刻界面及其专用求解器。 |
-| M1 分簇 | [ClusterPlanner](../../SeichiTabi/Services/RoutePlanning/ClusterPlanner.swift) 的候选站序、连续切分、预算和稳定排序可复用。候选评分同时推进日程、调用模拟转场、累加窗口与积分结果。 | 沿用候选搜索思想与搜索限额；抽离纯空间／有向步行评分，去除时间窗引导站序与模拟转场闭包。M1 的可行率和最优性只适用于旧指标。 |
-| M2 步行服务 | [WalkingClusterPipeline](../../SeichiTabi/Services/RoutePlanning/WalkingClusterPipeline.swift) 同时负责矩阵、分簇、以入簇时刻求值及几何；[ValhallaWalkingProvider](../../SeichiTabi/Services/RoutePlanning/ValhallaWalkingProvider.swift) 依赖旧服务内部的 Matrix。 | 保留有向秒／米、状态、批次、限流、取消、在途合并和 polyline6。将共享 Matrix 放到保留的适配器边界，再删除旧步行生成服务。剥离定时的局部 itinerary；刷新直接基于已采用的有向腿。 |
-| M3 时刻转场 | [HierarchicalJourneyPlanner](../../SeichiTabi/Services/RoutePlanning/HierarchicalJourneyPlanner.swift) 拼接步行与 [TransitSchedulePipeline](../../SeichiTabi/Services/RoutePlanning/TransitSchedulePipeline.swift)。端点预算部分在选定分组后才校验。 | 纯空间引擎不依赖 MapKit、时钟或日程。保留锁定与代际保护的行为，删除时刻相关的核心、broker 和供应商接入路径。 |
-| M4 原生预览 | [GroupedRoutePreview](../../SeichiTabi/Services/RoutePlanning/GroupedRoutePreview.swift) 做时区换轴、地理拟时长和时间表映射；[GroupedRoutePreviewView](../../SeichiTabi/Views/PlanDetail/GroupedRoutePreviewView.swift) 展示组与交通段。现有预览关闭轨迹请求。 | 保留组和连接卡、地图 URL 构造与返回保留状态。由空间结果直接供卡片和地图使用；只请求采用的组内几何，删除日期转换、转场估时按钮、手填时长和时间表适配。 |
+| 生产步行入口 | `RoutePlanningView` 和 `RoutePlanningSnapshot` 要求显式端点和日期时分。旧求解器依据停留、窗口、必访与可选积分生成时间表。 | 保持 Plan Detail 的入口。用地点选择、步行偏好和可选端点作为空间草稿。最终切换时撤掉旧时刻界面及其专用求解器。 |
+| M1 分簇 | `ClusterPlanner` 的候选站序、连续切分、预算和稳定排序可复用。候选评分同时推进日程、调用模拟转场、累加窗口与积分结果。 | 沿用候选搜索思想与搜索限额；抽离纯空间／有向步行评分，去除时间窗引导站序与模拟转场闭包。M1 的可行率和最优性只适用于旧指标。 |
+| M2 步行服务 | `WalkingClusterPipeline` 同时负责矩阵、分簇、以入簇时刻求值及几何；[ValhallaWalkingProvider](../../SeichiTabi/Services/RoutePlanning/ValhallaWalkingProvider.swift) 依赖旧服务内部的 Matrix。 | 保留有向秒／米、状态、批次、限流、取消、在途合并和 polyline6。将共享 Matrix 放到保留的适配器边界，再删除旧步行生成服务。剥离定时的局部 itinerary；刷新直接基于已采用的有向腿。 |
+| M3 时刻转场 | `HierarchicalJourneyPlanner` 拼接步行与 `TransitSchedulePipeline`。端点预算部分在选定分组后才校验。 | 纯空间引擎不依赖 MapKit、时钟或日程。保留锁定与代际保护的行为，删除时刻相关的核心、broker 和供应商接入路径。 |
+| M4 原生预览 | `GroupedRoutePreview` 做时区换轴、地理拟时长和时间表映射；`GroupedRoutePreviewView` 展示组与交通段。现有预览关闭轨迹请求。 | 保留组和连接卡、地图 URL 构造与返回保留状态。由空间结果直接供卡片和地图使用；只请求采用的组内几何，删除日期转换、转场估时按钮、手填时长和时间表适配。 |
 | 数据与配置 | [RoutePlanningSettings](../../SeichiTabi/Models/RoutePlanningSettings.swift) 保存起点、终点、出发与最晚抵达；[BackupService](../../SeichiTabi/Services/BackupService.swift) 的 v2 备份包含可选路线设置和 Spot ID。App 当前只配置矩阵 URL，M2 provider 需要独立 route URL。 | 保留历史字段和验证。新安排按 D4 扩展现有计划路线数据；配置矩阵与几何端点的发布策略。几何不可用时仍提供成本和地图跳转。 |
 
 ## 算法选择与目标函数
@@ -53,11 +53,11 @@
 
 ## 移除边界
 
-以下是切换后的待验证候选。只有在 App 入口与构建、主机测试、脚本及备份引用都核对后才移除对应代码。
+以下是本次完成的退役范围。旧基准脚本和实验数据保留在原目录，依赖旧源码的命令从 `f578a33` 复跑。
 
 | 处理 | 候选 |
 |---|---|
 | 移除时刻专用运行时代码 | `GlobalScheduleEvaluator`、`TransitSchedulePipeline`／Coordinator、`TransitCostBroker`、`TransitRouting`、`MapKitTransitProvider`、`SimulatedTransitProvider`、现有 `HierarchicalJourneyPlanner` 的时间表桥接，以及 M4 的时区适配和补时表单。MapKit 的地点与地图功能继续使用。 |
 | 完成迁移后移除旧步行排程 | `RouteEvaluator`、`RoutePlanner`、`RoutePlanningProblem` 的时刻类型、`RouteClock`、旧 ViewModel 和结果页。移除前先迁移 M1／M2 的类型依赖和 Valhalla 的共享 Matrix。名称可延用时只保留清楚的新职责。 |
 | 先迁移测试，再退休旧场景 | 用纯空间回归替代 M1 时间窗、M2 入簇时刻、M4 夏令时场景。保留有向步行、未知和不可达、预算、同坐标、轨迹、地图链接、取消及任何持久化回归。M3 模拟班次测试等对应功能退役后撤出运行集合。 |
-| 保留证据 | M1–M4 结果、已记录的基准 JSON 和验收记录保留。依赖退役源码的历史脚本须标明可复跑所需的 Git 基线，或迁移到仍受测的新基准；工作区尚未提交的 M4 证据不标成可从旧提交复跑。 |
+| 保留证据 | M1–M4 结果、已记录的基准 JSON 和验收记录保留。依赖退役源码的历史脚本须标明可复跑所需的 Git 基线，或迁移到仍受测的新基准。空间基准继续从当前源码复跑。 |

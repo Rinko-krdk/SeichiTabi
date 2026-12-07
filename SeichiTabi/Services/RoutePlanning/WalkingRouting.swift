@@ -2,12 +2,15 @@ import Foundation
 
 /// Temporary, provider-independent walking data. Never written to SwiftData.
 nonisolated enum WalkingRouting {
-    typealias Leg = WalkingTravelTime.Leg
+    struct Leg: Hashable, Sendable {
+        let from: SpotCoordinate
+        let to: SpotCoordinate
+    }
 
     struct Cost: Equatable, Sendable {
         let seconds: Double
         let metres: Double
-        var minutes: Int { Int(ceil(seconds / 60)) }
+        var minutes: Int { seconds == 0 ? 0 : max(1, Int(ceil(seconds / 60))) }
         var isValid: Bool {
             seconds.isFinite && (0...6_000_000).contains(seconds)
                 && metres.isFinite && (0...40_000_000).contains(metres)
@@ -47,14 +50,6 @@ nonisolated enum WalkingRouting {
         let geometry: Geometry?
         let failure: Failure?
         var metrics = Metrics()
-    }
-    struct Location: Sendable {
-        let id: String
-        let coordinate: SpotCoordinate
-    }
-    struct Spot: Sendable {
-        let stop: RoutePlanningProblem.Stop
-        let coordinate: SpotCoordinate
     }
     static func distance(_ a: SpotCoordinate, _ b: SpotCoordinate) -> Double {
         let lat = (a.latitude + b.latitude) * .pi / 360

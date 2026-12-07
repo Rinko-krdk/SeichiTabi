@@ -1,6 +1,6 @@
 import Foundation
 
-/// Reuses the existing Valhalla matrix adapter. Limits are client safety bounds,
+/// Matrix and geometry limits are client safety bounds,
 /// not claims about a particular deployment's supported quotas.
 nonisolated struct ValhallaWalkingProvider: WalkingRoutingProvider {
     let matrixURL: URL?
@@ -82,7 +82,7 @@ nonisolated struct ValhallaWalkingProvider: WalkingRoutingProvider {
         }
         for batch in batches(legs) {
             try Task.checkCancellation()
-            let matrix = WalkingTravelTimeService.Matrix(legs: batch)
+            let matrix = ValhallaMatrix(legs: batch)
             var calls = 0, seconds = 0.0
             do {
                 let request = try matrix.request(to: matrixURL)

@@ -1,5 +1,7 @@
 # M2 步行路由实现与评估
 
+本文涉及的已退役源码见 Git 提交 `f578a33`。
+
 状态：awaiting acceptance，实施与自动验证完成，停在 M2 审阅点。2026-12-04（Asia/Shanghai）。开发者已授权以 M1 为基线继续 M2，人类 M1 代码审阅仍待完成，不阻塞本轮独立实施。现有 App 生成入口、UI、持久化及 M3 未改动。
 
 ## 实现及复用
@@ -111,7 +113,7 @@ python3 changes/route-planning-redesign/run_m2_benchmark.py --live --output /pri
 1. [WalkingRouting.swift](../../SeichiTabi/Services/RoutePlanning/WalkingRouting.swift)：Cost、四种 State、Metrics 和 provider 输入输出。确认距离口径与未知状态不丢失。
 2. [ValhallaWalkingProvider.swift](../../SeichiTabi/Services/RoutePlanning/ValhallaWalkingProvider.swift)：batches、matrix、geometry、decodePolyline6。重点区分实际矩形成本、DTO 映射和几何有效性。
 3. [WalkingHTTPClient.swift](../../SeichiTabi/Services/RoutePlanning/WalkingHTTPClient.swift)：data、pump、cancel、complete。理解共享请求的订阅者取消、队列槽位、迟到 worker 与重试计数。
-4. [WalkingClusterPipeline.swift](../../SeichiTabi/Services/RoutePlanning/WalkingClusterPipeline.swift)：Request／Output、acquire、makeInput、solve、select、补查循环、incumbent 和最终 validation。评估预算是跨轮共享；几何处理发生在选定方案之后。
+4. `WalkingClusterPipeline.swift`：Request／Output、acquire、makeInput、solve、select、补查循环、incumbent 和最终 validation。评估预算是跨轮共享；几何处理发生在选定方案之后。
 5. 同文件 recalculate 和 WalkingClusterCoordinator：固定安排评估、明确入簇时间、detached 运算及 generation 替换边界。
 6. [WalkingRoutingTests.swift](../../SeichiTabiTests/WalkingRoutingTests.swift)：阅读缺项／不可达／失败的区别、不可达反向点对、补查、并发取消与几何差异回归。再看原 M1 的 partition 和 RouteEvaluator.advance，二者算法职责未扩大。
 
