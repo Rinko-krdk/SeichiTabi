@@ -62,17 +62,10 @@ struct PlanDetailView: View {
             
             Section {
                 NavigationLink {
-                    RoutePlanningView(plan: plan)
-                } label: {
-                    Label("Plan Route", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
-                }
-                NavigationLink {
                     SpatialRouteView(plan: plan)
                 } label: {
-                    Label("Preview Pilgrimage Planning", systemImage: "point.3.connected.trianglepath.dotted")
+                    Label("Pilgrimage Planning", systemImage: "point.3.connected.trianglepath.dotted")
                 }
-            } footer: {
-                Text("Set your start, finish, and visit constraints for a single day.")
             }
 
             Section("Spots") {
