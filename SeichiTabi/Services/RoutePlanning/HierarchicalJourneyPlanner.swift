@@ -1,6 +1,6 @@
 import Foundation
 
-/// Explicit first-generation/reoptimisation entry; never called by the current UI.
+/// Explicit first-generation and reoptimisation entry for grouped schedules.
 nonisolated enum HierarchicalJourneyPlanner {
     struct Output: Sendable {
         let walking: WalkingClusterPipeline.Output

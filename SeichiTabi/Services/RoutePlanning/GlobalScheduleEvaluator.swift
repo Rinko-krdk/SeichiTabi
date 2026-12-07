@@ -20,7 +20,7 @@ nonisolated enum GlobalScheduleEvaluator {
         let end: WalkingRouting.Location
         let departure: Int
         let deadline: Int
-        let walking: [WalkingRouting.Leg: WalkingRouting.State]
+        var walking: [WalkingRouting.Leg: WalkingRouting.State]
         var startConnection = Connection.walking
         var endConnection = Connection.walking
         var bufferMinutes = 5

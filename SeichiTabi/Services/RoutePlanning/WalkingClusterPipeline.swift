@@ -15,6 +15,7 @@ nonisolated enum WalkingClusterPipeline {
         let deadline: Int
         var settings = ClusterPlanner.Settings()
         var strategy = Strategy.dense
+        var fetchGeometry = true
         /// M2 costs are injected simulations, never verified transit schedules.
         let transfer: @Sendable (Int, Int, Int) -> (minutes: Int, walking: Int)?
     }
@@ -290,7 +291,7 @@ nonisolated enum WalkingClusterPipeline {
         var discrepancies: [WalkingRouting.Leg] = []
         let matrixMetrics = metrics
         // Geometry failures do not erase a matrix-validated route.
-        if !missing && issues.isEmpty {
+        if request.fetchGeometry && !missing && issues.isEmpty {
             for edge in ordered(Set(selected)) where states[edge]?.cost != nil {
                 try Task.checkCancellation()
                 let reply: WalkingRouting.GeometryReply

@@ -8,6 +8,8 @@ struct RoutePlanningView: View {
     @State private var spotsByID: [UUID: PilgrimageSpot]
     @State private var model = RoutePlanningViewModel()
     @State private var showsResult = false
+    @State private var groupedPreview: GroupedRoutePreviewModel?
+    @State private var showsGroupedPreview = false
     @State private var routeSaveFailed = false
     @Environment(\.locale) private var locale
     @Environment(\.modelContext) private var modelContext
@@ -130,6 +132,11 @@ struct RoutePlanningView: View {
                 RoutePlanningResultView(result: result, isStale: model.isResultStale)
             }
         }
+        .navigationDestination(isPresented: $showsGroupedPreview) {
+            if let groupedPreview {
+                GroupedRoutePreviewView(model: groupedPreview)
+            }
+        }
         .onChange(of: model.result?.id) { _, id in
             if id != nil { showsResult = true }
         }
@@ -143,6 +150,7 @@ struct RoutePlanningView: View {
                 || updated.hours != draft.hours
             draft = updated
             model.draftDidChange(updated)
+            groupedPreview = nil
             if routeSettingsChanged { saveRouteSettings() }
         })
     }
@@ -166,7 +174,7 @@ struct RoutePlanningView: View {
     }
 
     private var generationSection: some View {
-        Section("Walking Route") {
+        Section("Route Options") {
             switch model.phase {
             case .idle:
                 EmptyView()
@@ -200,6 +208,13 @@ struct RoutePlanningView: View {
                     RouteFieldError("Review the highlighted fields above.")
                 }
                 Button(generationActionTitle, systemImage: "figure.walk", action: generate)
+                Button("Preview Grouped Route", systemImage: "point.3.connected.trianglepath.dotted") {
+                    guard let snapshot = model.snapshotForPreview(draft) else { return }
+                    if groupedPreview == nil {
+                        groupedPreview = GroupedRoutePreviewModel(snapshot: snapshot)
+                    }
+                    showsGroupedPreview = true
+                }
                 if model.result != nil {
                     Button(model.isResultStale ? "View Previous Route" : "View Route") {
                         showsResult = true

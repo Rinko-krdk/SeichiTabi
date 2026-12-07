@@ -83,6 +83,11 @@ final class RoutePlanningViewModel {
         phase = .idle
     }
 
+    func snapshotForPreview(_ draft: RoutePlanningDraft) -> RoutePlanningSnapshot? {
+        hasAttemptedGeneration = true
+        return validate(draft)
+    }
+
     private func validate(_ draft: RoutePlanningDraft) -> RoutePlanningSnapshot? {
         do {
             let snapshot = try RoutePlanningSnapshot(draft: draft)

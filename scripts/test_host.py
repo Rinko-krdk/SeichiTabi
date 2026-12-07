@@ -18,6 +18,7 @@ def main():
         "Services/RoutePlanning/ClusterPlanner.swift", "Services/RoutePlanning/RoutePlanner.swift", "Services/RoutePlanning/RoutePlanningSnapshot.swift",
         "Services/RoutePlanning/SimulatedTransitProvider.swift", "Services/RoutePlanning/TransitRouting.swift", "Services/RoutePlanning/TransitCostBroker.swift",
         "Services/RoutePlanning/MapKitTransitProvider.swift", "Services/RoutePlanning/GlobalScheduleEvaluator.swift",
+        "Services/RoutePlanning/RouteMapLink.swift", "Services/RoutePlanning/GroupedRoutePreview.swift", "ViewModels/GroupedRoutePreviewModel.swift",
         "Services/RoutePlanning/TransitSchedulePipeline.swift", "Services/RoutePlanning/HierarchicalJourneyPlanner.swift",
         "Services/RoutePlanning/WalkingRouting.swift", "Services/RoutePlanning/WalkingHTTPClient.swift",
         "Services/RoutePlanning/ValhallaWalkingProvider.swift", "Services/RoutePlanning/WalkingClusterPipeline.swift",
@@ -35,7 +36,7 @@ def main():
         "ViewModels/SpotMapPickerViewModel.swift", "Services/MapLocationService.swift", "Services/AppleMapsLinkService.swift", "Services/SpotPhotoEncoding.swift", "Services/VisitComparisonService.swift",
     ]
     tests = [
-        "TransitScheduleTests.swift", "WalkingRoutingTests.swift", "ClusterPlannerTests.swift", "RoutePlanningTests.swift", "RoutePlanningViewModelTests.swift", "WalkingTravelTimeTests.swift",
+        "GroupedRoutePreviewTests.swift", "TransitScheduleTests.swift", "WalkingRoutingTests.swift", "ClusterPlannerTests.swift", "RoutePlanningTests.swift", "RoutePlanningViewModelTests.swift", "WalkingTravelTimeTests.swift",
         "OngoingTests.swift", "OngoingMigrationTests.swift", "BackupTests.swift", "VisitDataCleanupTests.swift",
         "PlanMapLayoutTests.swift", "VisitLogTests.swift", "VisitLogMigrationTests.swift",
         "PersistenceIntegrityTests.swift", "EditorAutosaveTests.swift", "CoordinateImportTests.swift", "DeletionMigrationTests.swift",
