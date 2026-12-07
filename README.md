@@ -4,6 +4,8 @@ SeichiTabi is an iOS anime pilgrimage planner. Find places connected to a work, 
 
 To plan a single day on foot, open **Plan Route** in Plan Detail, set the trip times and endpoints, and include up to five candidate stops. Tap **Generate Route** to see an estimated itinerary with Valhalla walking times, visit windows, and any optional stops left out. Use **Edit Constraints** to revise the draft and generate again. Start, finish, departure and latest arrival are saved with each plan. Stop constraints, the selected time zone and the itinerary last until you leave route planning. See the [interaction specification](changes/route-planning-interaction.md) and [roadmap](docs/ROADMAP.md#active-development--single-day-route-planning) for acceptance criteria and test status.
 
+Plan Detail also offers **Preview Pilgrimage Planning** for spatial walking groups, manual edits, locks, saved arrangements, and map handoff between groups. It supports up to ten candidate stops per recommendation during device acceptance. See the [spatial behavior and acceptance checklist](changes/spatial-pilgrimage-planning/tasks.md).
+
 ## Current capabilities
 
 Create and manage plans and spots, mark favorites and visits, check the map, and revisit completed plans in History. Spot photos can be picked from the photo library, and imported Anitabi spots can show attributed remote images.
@@ -46,6 +48,8 @@ xcrun simctl list devices available
 For agent-assisted development, the developer owns manual Simulator/device testing. Agents run available builds and checks without Simulator access, and leave Simulator-dependent tests unexecuted unless explicitly requested. The generic simulator-target build above compiles without running the app. See AGENTS for the project-specific feature-development rule.
 
 The Debug build uses the public Valhalla demo at `https://valhalla1.openstreetmap.de/sources_to_targets`. To enable walking estimates in Release, set `SEICHITABI_VALHALLA_MATRIX_URL` in the SeichiTabi target’s Release build settings to the full HTTPS matrix URL of your Valhalla instance. [Valhalla demo service guidance](https://valhalla.github.io/valhalla/start/introduction/#public-demo-server)
+
+The spatial preview also uses `SEICHITABI_VALHALLA_ROUTE_URL` for route geometry. Debug uses the demo route endpoint. Release requires separately configured HTTPS matrix and route endpoints for the two capabilities.
 
 Run business checks on macOS without Simulator:
 

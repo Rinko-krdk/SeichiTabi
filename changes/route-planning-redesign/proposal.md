@@ -2,6 +2,8 @@
 
 状态：approved。开发者于 2026-12-03 接受架构评审及初始基准，并确认以下行为。实现与在机验收按各里程碑记录。现行行为见[步行交互规格](../route-planning-interaction.md)和[计划编辑基线](../../specs/plan-editing.md)。
 
+新的[空间优先巡礼规划](../spatial-pilgrimage-planning/proposal.md)拟修订这些要求，其预览已实现并待验收。本文保留原批准依据，M1–M4 的实施与验证记录继续可追溯。
+
 ## 范围和已有决定
 
 Plan Route 将巡礼行程呈现为依次访问的步行簇及簇间转场。簇内继续使用 Valhalla。簇间优先验证 MapKit 公共交通估时。用户到 Apple Maps 或 Google Maps 查看具体班次、换乘和导航。首版为单日行程。商业公交 API、GTFS、自建公交引擎、公交轨迹、多出入口联合优化和利用等车时间增加巡礼点进入后续范围。Google Maps 跳转无需 API Key。

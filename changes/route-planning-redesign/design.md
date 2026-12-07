@@ -2,6 +2,8 @@
 
 [行为提案](proposal.md) · [里程碑与验证](tasks.md)
 
+本文记录以时间表为目标的 M1–M4 设计。以空间和步行为目标的预览及其方案见[新设计](../spatial-pilgrimage-planning/design.md)。
+
 ## 现有实现与复用
 
 | 入口或组件 | 已核对的实现 | 复用或调整 |
