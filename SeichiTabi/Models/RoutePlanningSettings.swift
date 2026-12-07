@@ -24,9 +24,10 @@ nonisolated struct RoutePlanningSettings: Codable, Equatable {
     var finish: Location?
     var departure: Int?
     var latestArrival: Int?
+    var spatial: SpatialRouteArrangement?
 
     var isValid: Bool {
-        guard start != .returnToStart, start?.isValid != false, finish?.isValid != false,
+        guard spatial?.isValid != false, start != .returnToStart, start?.isValid != false, finish?.isValid != false,
               [departure, latestArrival].compactMap({ $0 }).allSatisfy({ (0..<1_440).contains($0) }) else {
             return false
         }

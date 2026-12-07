@@ -189,7 +189,7 @@ struct BackupTests {
         let target = try memoryStore()
         #expect(throws: (any Error).self) { try service.decode(Data("invalid".utf8)) }
         var invalid = archive
-        invalid.version = 3
+        invalid.version = PilgrimageBackup.currentVersion + 1
         #expect(throws: BackupError.unsupportedFormat) { try service.restore(invalid, into: target) }
         invalid = archive
         invalid.format = "Other App"

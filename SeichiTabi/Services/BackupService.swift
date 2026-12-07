@@ -3,7 +3,7 @@ import SwiftData
 
 // A versioned value snapshot, independent of SwiftData's on-disk schema.
 struct PilgrimageBackup: Codable {
-    static let currentVersion = 2
+    static let currentVersion = 3
 
     var format = "SeichiTabi"
     var version = Self.currentVersion
@@ -74,7 +74,7 @@ struct BackupService {
 
     func export(from context: ModelContext) throws -> Data {
         let plans = try context.fetch(FetchDescriptor<PilgrimagePlan>(sortBy: [SortDescriptor(\.date)]))
-        let backup = PilgrimageBackup(plans: try plans.map { plan in
+        var backup = PilgrimageBackup(plans: try plans.map { plan in
             PilgrimageBackup.Plan(id: plan.id, animeTitle: plan.animeTitle,
                 destination: plan.destination, date: plan.date, note: plan.note,
                 isCompleted: plan.isCompleted, hasStarted: plan.hasStarted, coverImageURL: plan.coverImageURL,
@@ -92,6 +92,8 @@ struct BackupService {
                         })
                 })
         })
+        // Continue producing v2 when all exported plans are representable there.
+        if !backup.plans.contains(where: { $0.routePlanningSettings?.spatial != nil }) { backup.version = 2 }
         try validate(backup)
         let encoder = JSONEncoder()
         return try encoder.encode(backup)
@@ -172,7 +174,7 @@ struct BackupService {
 
     private func validate(_ backup: PilgrimageBackup) throws {
         guard backup.format == "SeichiTabi",
-              backup.version == 1 || backup.version == PilgrimageBackup.currentVersion else {
+              (1...PilgrimageBackup.currentVersion).contains(backup.version) else {
             throw BackupError.unsupportedFormat
         }
         var planIDs = Set<UUID>()
@@ -185,7 +187,9 @@ struct BackupService {
             guard routeSpotSet.count == routeSpotIDs.count else { throw BackupError.invalidRouteSettings }
             if let settings = plan.routePlanningSettings {
                 let endpoints = [settings.start?.spotID, settings.finish?.spotID].compactMap { $0 }
-                guard settings.isValid, endpoints.allSatisfy(routeSpotSet.contains) else {
+                let references = endpoints + (settings.spatial?.spotIDs ?? [])
+                guard settings.isValid, references.allSatisfy(routeSpotSet.contains),
+                      settings.spatial == nil || backup.version >= 3 else {
                     throw BackupError.invalidRouteSettings
                 }
             }

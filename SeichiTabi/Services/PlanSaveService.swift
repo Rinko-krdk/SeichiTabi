@@ -95,18 +95,37 @@ struct PlanSaveService {
     func saveRouteSettings(_ draft: RoutePlanningDraft, for plan: PilgrimagePlan,
                            spotsByID: [UUID: PilgrimageSpot], in context: ModelContext) throws {
         let saved = try plan.readRoutePlanningSettings() ?? RoutePlanningSettings()
-        let updated = draft.updatingSettings(saved)
+        try saveRouteSettings(draft.updatingSettings(saved), replacing: saved,
+                              for: plan, spotsByID: spotsByID, in: context)
+    }
+
+    func saveSpatialRoute(_ arrangement: SpatialRouteArrangement, start: RoutePlanningSettings.Location?,
+                          finish: RoutePlanningSettings.Location?, for plan: PilgrimagePlan,
+                          spotsByID: [UUID: PilgrimageSpot], in context: ModelContext) throws {
+        let saved = try plan.readRoutePlanningSettings() ?? RoutePlanningSettings()
+        var updated = saved
+        updated.spatial = arrangement
+        updated.start = start
+        updated.finish = finish
+        try saveRouteSettings(updated, replacing: saved, for: plan, spotsByID: spotsByID, in: context)
+    }
+
+    private func saveRouteSettings(_ updated: RoutePlanningSettings, replacing saved: RoutePlanningSettings,
+                                   for plan: PilgrimagePlan, spotsByID: [UUID: PilgrimageSpot],
+                                   in context: ModelContext) throws {
         guard saved != updated else { return }
         try requireAvailable(plan, in: context)
         guard updated.isValid else { throw PlanSaveError.invalidFields }
 
-        // Legacy spots receive a portable ID when first used as an endpoint.
+        // Legacy spots receive a portable ID when first included in a saved route.
         var newIDs: [(spot: PilgrimageSpot, id: UUID)] = []
-        let endpointIDs = Set([updated.start?.spotID, updated.finish?.spotID].compactMap { $0 })
-        for id in endpointIDs {
+        let endpointIDs = [updated.start?.spotID, updated.finish?.spotID].compactMap { $0 }
+        let referencedIDs = Set(endpointIDs + (updated.spatial?.spotIDs ?? []))
+        for id in referencedIDs {
             if plan.spots.contains(where: { $0.routePlanningID == id && !$0.isDeleted }) { continue }
             guard let spot = spotsByID[id], spot.routePlanningID == nil, !spot.isDeleted,
                   plan.spots.contains(where: { $0 === spot }) else { throw PlanSaveError.targetUnavailable }
+            guard !newIDs.contains(where: { $0.spot === spot }) else { throw PlanSaveError.invalidFields }
             newIDs.append((spot, id))
         }
 

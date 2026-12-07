@@ -84,6 +84,68 @@ struct PersistenceIntegrityTests {
         #expect(loaded.spots.isEmpty)
     }
 
+    @Test func spatialSaveFailureBackupAndDeletePreserveLegacySettings() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "Spatial.store")
+        let configuration = ModelConfiguration(url: url)
+        let firstID = UUID(), secondID = UUID()
+        let legacy = RoutePlanningSettings(start: .spot(firstID), finish: .returnToStart, departure: 500, latestArrival: 840)
+        let arrangement = SpatialRouteArrangement(groups: [.init(spotIDs: [secondID, firstID], locked: true)])
+        let backupService = BackupService()
+        let identifier: UUID
+        do {
+            let container = try ModelContainer(for: schema, configurations: configuration)
+            let context = ModelContext(container)
+            context.autosaveEnabled = false
+            let target = plan("Spatial", logs: 0)
+            identifier = target.id
+            let first = try #require(target.spots.first)
+            first.routePlanningID = firstID
+            let second = spot("Second")
+            target.spots.append(second)
+            target.routePlanningData = try JSONEncoder().encode(legacy)
+            context.insert(target)
+            try context.save()
+            let mapping = [firstID: first, secondID: second]
+            let failing = PlanSaveService(persist: { _ in throw Failure.simulated })
+            #expect(throws: Failure.self) {
+                try failing.saveSpatialRoute(arrangement, start: legacy.start, finish: legacy.finish, for: target,
+                                             spotsByID: mapping, in: context)
+            }
+            #expect(try target.readRoutePlanningSettings() == legacy)
+            #expect(second.routePlanningID == nil)
+            try PlanSaveService().saveSpatialRoute(arrangement, start: legacy.start, finish: legacy.finish,
+                                                   for: target, spotsByID: mapping, in: context)
+        }
+
+        let reopened = try ModelContainer(for: schema, configurations: configuration)
+        let context = ModelContext(reopened)
+        let target = try #require(context.fetch(FetchDescriptor<PilgrimagePlan>()).first { $0.id == identifier })
+        let saved = try #require(try target.readRoutePlanningSettings())
+        #expect(saved.departure == 500 && saved.latestArrival == 840 && saved.spatial == arrangement)
+        let archive = try backupService.decode(backupService.export(from: context))
+        #expect(archive.version == 3)
+        let restored = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        _ = try backupService.restore(archive, into: restored)
+        let reader = ModelContext(restored)
+        let plan = try #require(reader.fetch(FetchDescriptor<PilgrimagePlan>()).first)
+        #expect(try plan.readRoutePlanningSettings() == saved)
+        let first = try #require(plan.spots.first { $0.routePlanningID == firstID })
+        let failingDelete = PilgrimageDeleteService(persist: { _ in throw Failure.simulated })
+        #expect(throws: Failure.self) { try failingDelete.delete(first, from: plan, in: reader) }
+        #expect(try plan.readRoutePlanningSettings() == saved)
+        try PilgrimageDeleteService().delete(first, from: plan, in: reader)
+        let remaining = try #require(try plan.readRoutePlanningSettings())
+        #expect(remaining.start == nil && remaining.finish == .returnToStart)
+        #expect(remaining.departure == 500 && remaining.latestArrival == 840)
+        #expect(remaining.spatial?.groups.first?.spotIDs == [secondID] && remaining.spatial?.groups.first?.locked == true)
+        let second = try #require(plan.spots.first)
+        try PilgrimageDeleteService().delete(second, from: plan, in: reader)
+        #expect(try plan.readRoutePlanningSettings()?.spatial?.groups.isEmpty == true)
+    }
+
     @Test(arguments: [PlanStatus.pending, .ongoing, .completed])
     func planMetadataPersistsWithoutChangingOwnedData(status: PlanStatus) throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)

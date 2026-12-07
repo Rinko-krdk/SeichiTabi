@@ -28,9 +28,10 @@ struct PilgrimageDeleteService {
         let logs = spot.visitLogs
         let routeData = plan.routePlanningData
         if let id = spot.routePlanningID, var settings = try plan.readRoutePlanningSettings(),
-           settings.start?.spotID == id || settings.finish?.spotID == id {
+           settings.start?.spotID == id || settings.finish?.spotID == id || settings.spatial?.spotIDs.contains(id) == true {
             if settings.start?.spotID == id { settings.start = nil }
             if settings.finish?.spotID == id { settings.finish = nil }
+            settings.spatial?.remove(id)
             plan.routePlanningData = settings.isEmpty ? nil : try JSONEncoder().encode(settings)
         }
         plan.spots.removeAll { $0 === spot }
