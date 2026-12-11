@@ -31,11 +31,6 @@ nonisolated enum WalkingRouting {
         var httpRequests = 0
         var matrixElements = 0 // Includes rectangular overhead and retried requests.
         var networkSeconds = 0.0
-        mutating func add(_ other: Metrics) {
-            httpRequests += other.httpRequests
-            matrixElements += other.matrixElements
-            networkSeconds += other.networkSeconds
-        }
     }
     struct MatrixReply: Sendable {
         var states: [Leg: State]

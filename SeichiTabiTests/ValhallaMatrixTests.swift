@@ -30,7 +30,7 @@ struct ValhallaMatrixTests {
 
         #expect(request.httpMethod == "GET")
         #expect(request.timeoutInterval == 15)
-        #expect(request.value(forHTTPHeaderField: "X-Client-Id") == "seichitabi")
+        #expect(request.value(forHTTPHeaderField: "X-Client-Id") == "github.com/Rinko-krdk/SeichiTabi")
         #expect(components.path == "/sources_to_targets")
         #expect(Set(payload.keys) == ["costing", "verbose", "sources", "targets"])
         #expect(payload["costing"] as? String == "pedestrian")

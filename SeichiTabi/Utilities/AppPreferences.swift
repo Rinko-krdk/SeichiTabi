@@ -2,8 +2,6 @@ import SwiftUI
 import MapKit
 
 enum AppPreferences {
-    static let referenceOpacityKey = "cameraReferenceOpacity"
-    static let showsReferenceKey = "cameraShowsReference"
     static let mapStyleKey = "preferredMapStyle"
     static let showsVisitedKey = "mapShowsVisitedSpots"
 }

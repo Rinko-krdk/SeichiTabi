@@ -1,10 +1,12 @@
 # 计划创建与编辑
 
-本文件是已有功能的行为基线，依据现有实现、测试和[路线图中的既有验收记录](../docs/ROADMAP.md#previous-milestone--plan-metadata-editing-and-reliable-saves)整理，不提出新功能，也不追补历史批准。历史验证不代表本轮重新执行或所有设备场景已验证。
+本文件是已有功能的行为基线，依据现有实现、测试和[路线图中的既有验收记录](https://github.com/Rinko-krdk/SeichiTabi/blob/1784c60/docs/ROADMAP.md#previous-milestone--plan-metadata-editing-and-reliable-saves)整理，不提出新功能，也不追补历史批准。历史验证不代表本轮重新执行或所有设备场景已验证。
 
 ## 范围
 
 覆盖手动创建计划及编辑名称、目的地、旅行日期和备注。待开始、进行中和已完成计划都可从详情进入 Edit Plan，详情显示旅行日期。计划状态转换、删除、地点管理、导入与访问记录的编辑不在本规范范围。
+
+编辑页的当前自动保存增量见[编辑自动保存](../changes/editor-autosave.md)。下列显式保存与取消描述保留为该增量之前的基线，尚待该变更验收后同步。
 
 ## 行为要求与验收场景
 
@@ -33,7 +35,7 @@
 | PE-6 | 同一测试文件：`planSaveFailureRestoresOnlyTargetAndRetryDoesNotDuplicate` | 注入保存失败，检查原值（含 nil 备注）、无关编辑、立即/稍后重试和计划数量；不验证真实错误提示。 |
 | PE-7 | 同一测试文件：`planMetadataSaveRejectsDeletionInAnotherContext`、`invalidPlanDraftsAndUnavailableTargetsCannotBeSaved` | 覆盖跨上下文删除、本上下文删除与上下文不匹配。服务还允许当前上下文中合法的未落盘对象进入更新，此内部校验分支仅有代码核对，不声称已有专项测试。 |
 
-历史构建、自动测试及开发者验收结果统一见[路线图对应里程碑](../docs/ROADMAP.md#previous-milestone--plan-metadata-editing-and-reliable-saves)。其设备/runtime、逐项布局及人工检查结果未记录，不能推定全覆盖。以上入口用于追踪要求与证据，不表示测试已在当前版本重新运行。
+历史构建、自动测试及开发者验收结果统一见[路线图对应里程碑](https://github.com/Rinko-krdk/SeichiTabi/blob/1784c60/docs/ROADMAP.md#previous-milestone--plan-metadata-editing-and-reliable-saves)。其设备/runtime、逐项布局及人工检查结果未记录，不能推定全覆盖。以上入口用于追踪要求与证据，不表示测试已在当前版本重新运行。
 
 ## 开发者回归清单与限制
 

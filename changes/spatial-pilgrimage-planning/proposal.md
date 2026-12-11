@@ -2,7 +2,7 @@
 
 状态：accepted。开发者批准 D1–D5 与分阶段实施，要求新入口验收后才退役旧时间规划。开发者报告 iPhone 验收完成并授权切换和退役。
 
-[设计与影响分析](design.md) · [实施任务与验证](tasks.md) · [历史步行规格](../route-planning-interaction.md) · [M1–M4 基线](../route-planning-redesign/proposal.md)
+[设计与影响分析](design.md) · [实施任务与验证](tasks.md) · [历史步行规格](../archive/route-planning-history.md) · [M1–M4 基线](../archive/route-planning-history.md)
 
 ## 产品边界
 

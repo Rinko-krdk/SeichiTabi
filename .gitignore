@@ -16,6 +16,7 @@ build/
 *.dSYM/
 
 # Local caches, generated results and credentials
+__pycache__/
 .codex-derived-data/
 *.xcresult/
 .env

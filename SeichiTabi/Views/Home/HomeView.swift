@@ -12,7 +12,7 @@ struct HomeView: View {
     
     @Query(filter: #Predicate<PilgrimagePlan> { !$0.isCompleted }, sort: \PilgrimagePlan.date)
     private var pendingPlans: [PilgrimagePlan]
-    @State private var viewModel = HomeViewModel()
+    @State private var showCreatePlanSheet = false
     @Environment(\.modelContext) private var modelContext
     @State private var selectedPlan: PilgrimagePlan?
 
@@ -42,7 +42,7 @@ struct HomeView: View {
                 }
             }
             .onTapGesture {
-                viewModel.openCreatePlanSheet()
+                showCreatePlanSheet = true
             }
     }
     
@@ -92,7 +92,7 @@ struct HomeView: View {
 
         }
         .operationError("Couldn't Delete Plan", message: $deleteError)
-        .sheet(isPresented: $viewModel.showCreatePlanSheet) {
+        .sheet(isPresented: $showCreatePlanSheet) {
             CreatePlanView()
         }
     }

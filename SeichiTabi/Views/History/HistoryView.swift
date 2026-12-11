@@ -13,7 +13,7 @@ struct HistoryView: View {
     // Fetch ONLY the plans where isCompleted is true (History Logs)
     @Query(filter: #Predicate<PilgrimagePlan> { $0.isCompleted }, sort: \PilgrimagePlan.date, order: .reverse)
     private var completedPlans: [PilgrimagePlan]
-    @State private var viewModel = HistoryViewModel()
+    @State private var searchText = ""
     @State private var selectedPlan: PilgrimagePlan?
     @Environment(\.modelContext) private var modelContext
     
@@ -28,6 +28,18 @@ struct HistoryView: View {
         }
     }
     
+    private var filteredPlans: [PilgrimagePlan] {
+        guard !searchText.isEmpty else { return completedPlans }
+        return completedPlans.filter {
+            $0.animeTitle.localizedCaseInsensitiveContains(searchText) ||
+            $0.destination.localizedCaseInsensitiveContains(searchText)
+        }
+    }
+
+    private var visitedSpotCount: Int {
+        completedPlans.reduce(0) { $0 + $1.spots.filter(\.isVisited).count }
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView(.vertical, showsIndicators: false) {
@@ -36,7 +48,7 @@ struct HistoryView: View {
                     // Stats header based on the current database results.
                     HStack(spacing: 16) {
                         StatBox(title: "Total Trips", count: "\(completedPlans.count)", icon: "checkmark.seal.fill", color: .green)
-                        StatBox(title: "Spots Visited", count: "\(viewModel.totalSpotsVisited(from: completedPlans))", icon: "photo.stack.fill", color: .orange)
+                        StatBox(title: "Spots Visited", count: "\(visitedSpotCount)", icon: "photo.stack.fill", color: .orange)
                     }
                     .padding(.horizontal)
                     
@@ -51,7 +63,7 @@ struct HistoryView: View {
                     
                     // Card stream for completed plans.
                     VStack(spacing: 16) {
-                        ForEach(viewModel.filteredPlans(from: completedPlans)) { plan in
+                        ForEach(filteredPlans) { plan in
                             // Passing the real SwiftData model straight into your UnifiedPlanCard
                             UnifiedPlanCard(plan: plan)
                                 .contentShape(Rectangle())
@@ -75,7 +87,7 @@ struct HistoryView: View {
                 PlanDetailView(plan: plan)
             }
             .operationError("Couldn't Delete Plan", message: $deleteError)
-            .searchable(text: $viewModel.searchText, prompt: "Search plans or destinations")
+            .searchable(text: $searchText, prompt: "Search plans or destinations")
             .background(Color(.systemGroupedBackground))
         }
     }

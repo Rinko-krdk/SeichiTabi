@@ -23,10 +23,6 @@ final class AnitabiAPIService {
         return try JSONDecoder().decode(T.self, from: data)
     }
 
-    func fetchBangumiLite(subjectID: Int) async throws -> AnitabiBangumiResponse {
-        try await get("bangumi/\(subjectID)/lite", as: AnitabiBangumiResponse.self)
-    }
-
     func fetchDetails(subjectID: Int) async throws -> [AnitabiDetailPoint] {
         try await get("bangumi/\(subjectID)/points/detail", as: [AnitabiDetailPoint].self)
     }
@@ -38,7 +34,7 @@ final class AnitabiAPIService {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("VincentLTY-147/SeichiTabi/1.0 (https://github.com/VincentLTY-147/SeichiTabi)", forHTTPHeaderField: "User-Agent")
+        request.setValue(AppProject.userAgent, forHTTPHeaderField: "User-Agent")
         request.httpBody = try JSONSerialization.data(withJSONObject: ["keyword": keyword, "sort": "match", "filter": ["type": [2]]])
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw AnitabiAPIError.invalidResponse }

@@ -461,46 +461,4 @@ struct PersistenceIntegrityTests {
         #expect(spots.contains { $0.name == "Boundary" && $0.latitude == -90 && $0.longitude == 180 })
         #expect(spots.contains { $0.name == "Zero" && $0.latitude == 0 && $0.longitude == 0 })
     }
-
-    @Test func importedSaveRevalidatesCoordinatesBeforeInsertion() throws {
-        let store = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
-        let context = ModelContext(store)
-        let draft = plan("Invalid import", logs: 0)
-        let target = try #require(draft.spots.first)
-        for invalid in [91.0, Double.nan, Double.infinity] {
-            target.latitude = invalid
-            #expect(throws: PilgrimageImportError.self) { try ImportedPlanSaveService().save(draft, in: context) }
-            #expect(!context.hasChanges)
-        }
-        draft.spots = []
-        #expect(throws: PilgrimageImportError.self) { try ImportedPlanSaveService().save(draft, in: context) }
-        #expect(try context.fetchCount(FetchDescriptor<PilgrimagePlan>()) == 0)
-    }
-
-    @Test(arguments: [false, true])
-    func importedPlanFailureDoesNotPersistAndCanRetry(saveBeforeRetry: Bool) throws {
-        let store = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
-        let context = ModelContext(store)
-        context.autosaveEnabled = false
-        let imported = plan("Import", logs: 0)
-        imported.spots.first?.anitabiBangumiID = 1
-        imported.spots.first?.anitabiPointID = "import-point"
-        imported.spots.first?.sourceAnimeTitle = "Source work"
-        let other = plan("Other", logs: 0)
-        context.insert(other)
-        try context.save()
-        other.note = "Pending"
-        #expect(throws: Failure.self) {
-            try ImportedPlanSaveService(persist: { _ in throw Failure.simulated }).save(imported, in: context)
-        }
-        if saveBeforeRetry { try context.save() }
-        #expect(try ModelContext(store).fetchCount(FetchDescriptor<PilgrimagePlan>()) == 1)
-        #expect(other.note == "Pending" && imported.spots.count == 1)
-        try ImportedPlanSaveService().save(imported, in: context)
-        let reader = ModelContext(store)
-        #expect(try reader.fetchCount(FetchDescriptor<PilgrimagePlan>()) == 2)
-        #expect(try reader.fetchCount(FetchDescriptor<PilgrimageSpot>()) == 2)
-        let saved = try #require(reader.fetch(FetchDescriptor<PilgrimagePlan>()).first { $0.id == imported.id })
-        #expect(saved.spots.count == 1 && saved.spots.first?.name == "Import")
-    }
 }

@@ -143,7 +143,7 @@ private enum AppInformation {
     }
 
     static var feedbackURL: URL {
-        var components = URLComponents(string: "https://github.com/Rinko-krdk/SeichiTabi/issues/new")!
+        var components = URLComponents(string: "\(AppProject.repositoryURL)/issues/new")!
         components.queryItems = [URLQueryItem(name: "body", value: feedback)]
         return components.url!
     }

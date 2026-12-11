@@ -20,4 +20,4 @@
 - 从 Ongoing 给未访问地点签到，确认立即更新进度，Spot 仅显示日期，重启后仍有这次签到。手动修改 Visited 并保存，确认日期仍在。
 - 恢复旧备份确认旧签到无法重新导入；从新区签到后导出 v2，恢复到隔离库检查日期、普通 Spot 图片和计划 Note。
 
-自动验证和真机验收记录见[路线图](../docs/ROADMAP.md#implemented-but-requiring-verification)。
+自动验证和真机验收记录见[路线图](../docs/ROADMAP.md#release-work-and-verification)。

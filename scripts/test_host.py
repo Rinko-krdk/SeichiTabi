@@ -5,32 +5,42 @@ Copies unchanged project sources into a disposable Swift package. This checks
 SwiftData on macOS; iOS runtime behavior and UI still require developer testing.
 """
 
+import argparse
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--filter",
+        action="append",
+        default=[],
+        metavar="REGEX",
+        help="Run tests matching a Swift test filter (repeat to match multiple filters).",
+    )
+    arguments = parser.parse_args()
     repository = Path(__file__).resolve().parents[1]
     sources = [
         "Services/RoutePlanning/RouteMapLink.swift", "Services/RoutePlanning/ValhallaMatrix.swift", "Services/RoutePlanning/WalkingRouting.swift", "Services/RoutePlanning/WalkingHTTPClient.swift",
         "Services/RoutePlanning/ValhallaWalkingProvider.swift", "Models/SpatialRouteArrangement.swift", "Services/RoutePlanning/SpatialRoutePlanner.swift", "ViewModels/SpatialRouteModel.swift",
         "Models/PilgrimagePlan.swift", "Models/PilgrimageSpot.swift", "Models/RoutePlanningSettings.swift",
         "Models/VisitLog.swift", "Models/PlanStatus.swift", "Models/AnitabiSourceKey.swift", "Models/AnitabiSpotCandidate.swift",
-        "ViewModels/OngoingViewModel.swift", "ViewModels/PilgrimageCameraViewModel.swift", "Services/PlanStatusSaveService.swift",
+        "ViewModels/OngoingViewModel.swift", "Services/PlanStatusSaveService.swift",
         "Services/VisitLogSaveService.swift", "Services/PilgrimageStore.swift", "Services/PlanSaveService.swift", "Utilities/PlanMapLayout.swift",
-        "Utilities/EditorAutosave.swift",
+        "Utilities/AppProject.swift", "Utilities/EditorAutosave.swift",
         "Services/PilgrimageDeleteService.swift", "Services/SpotSaveService.swift", "Services/FieldUpdate.swift",
-        "Services/ImportedPlanSaveService.swift", "Services/BackupService.swift", "Utilities/SpotCoordinate.swift", "Utilities/CameraControls.swift",
-        "Repositories/PilgrimageImportRepository.swift", "RemoteModels/AnitabiBangumiResponse.swift",
-        "ViewModels/ImportPlanViewModel.swift", "ViewModels/AnitabiSpotPickerViewModel.swift", "Services/AnitabiAPIService.swift",
-        "ViewModels/SpotMapPickerViewModel.swift", "Services/MapLocationService.swift", "Services/AppleMapsLinkService.swift", "Services/SpotPhotoEncoding.swift", "Services/VisitComparisonService.swift",
+        "Services/BackupService.swift", "Utilities/SpotCoordinate.swift",
+        "RemoteModels/AnitabiBangumiResponse.swift",
+        "ViewModels/AnitabiSpotPickerViewModel.swift", "Services/AnitabiAPIService.swift",
+        "Services/AppleMapsLinkService.swift", "Services/SpotPhotoEncoding.swift",
     ]
     tests = [
         "SpatialRouteTests.swift", "ValhallaMatrixTests.swift", "RouteMapLinkTests.swift", "WalkingRoutingTests.swift", "OngoingTests.swift", "OngoingMigrationTests.swift", "BackupTests.swift", "VisitDataCleanupTests.swift",
         "PlanMapLayoutTests.swift", "VisitLogTests.swift", "VisitLogMigrationTests.swift",
         "PersistenceIntegrityTests.swift", "EditorAutosaveTests.swift", "CoordinateImportTests.swift", "DeletionMigrationTests.swift",
-        "AnitabiImportTests.swift", "ImportSourceMigrationTests.swift", "AnitabiDetailsTests.swift", "AttributionMigrationTests.swift", "SpotNoteMigrationTests.swift", "SpotMapPickerTests.swift", "AppleMapsLinkTests.swift", "SpotPhotoTests.swift",
+        "ImportSourceMigrationTests.swift", "AnitabiDetailsTests.swift", "AttributionMigrationTests.swift", "SpotNoteMigrationTests.swift", "AppleMapsLinkTests.swift", "SpotPhotoTests.swift",
     ]
     with tempfile.TemporaryDirectory(prefix="SeichiTabiHostChecks-") as directory:
         workspace = Path(directory)
@@ -54,10 +64,13 @@ let package = Package(
     swiftLanguageModes: [.v5]
 )
 ''')
-        return subprocess.run([
+        command = [
             "swift", "test", "--package-path", str(workspace),
             "--scratch-path", str(workspace / "Build"),
-        ], check=False).returncode
+        ]
+        for test_filter in arguments.filter:
+            command.extend(["--filter", test_filter])
+        return subprocess.run(command, check=False).returncode
 
 
 if __name__ == "__main__":

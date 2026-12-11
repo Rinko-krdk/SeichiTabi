@@ -9,19 +9,11 @@ private actor RoutingHTTPFixture {
     private(set) var calls = 0
     private(set) var active = 0
     private(set) var peakActive = 0
-    private var notifications: [(Int, CheckedContinuation<Void, Never>)] = []
     init(_ mode: Mode = .normal, blocked: Bool = false) { self.mode = mode; self.blocked = blocked }
     func unblock() { blocked = false }
-    func waitForCalls(_ count: Int) async {
-        if calls >= count { return }
-        await withCheckedContinuation { notifications.append((count, $0)) }
-    }
     func respond(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         calls += 1; active += 1; peakActive = max(peakActive, active)
         defer { active -= 1 }
-        let ready = notifications.filter { $0.0 <= calls }
-        notifications.removeAll { $0.0 <= calls }
-        for entry in ready { entry.1.resume() }
         while blocked { try await Task.sleep(for: .milliseconds(1)) }
         if mode == .timeout { throw URLError(.timedOut) }
         let url = request.url!
@@ -75,6 +67,14 @@ private actor RoutingHTTPFixture {
 
 @MainActor
 struct WalkingRoutingTests {
+    private func waitUntil(_ condition: () async -> Bool) async throws {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while !(await condition()), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(1))
+        }
+        try #require(await condition(), "Timed out waiting for routing requests")
+    }
+
     static func coordinate(_ i: Int) -> SpotCoordinate { .init(latitude: 35 + Double(i)*0.001, longitude: 139) }
     static func leg(_ a: Int, _ b: Int) -> WalkingRouting.Leg { .init(from: coordinate(a), to: coordinate(b)) }
     private static func provider(_ fixture: RoutingHTTPFixture, cap: Int = 64, retries: Int = 0) -> ValhallaWalkingProvider {
@@ -129,9 +129,11 @@ struct WalkingRoutingTests {
         let client = WalkingHTTPClient(concurrency: 1, minimumInterval: 0, retries: 0, transport: { try await fixture.respond($0) })
         let request = try ValhallaWalkingProvider.routeRequest(Self.leg(0,1), to: URL(string:"https://example.test/route")!)
         let first = Task { try await client.data(for: request) }
-        await fixture.waitForCalls(1)
+        defer { first.cancel() }
+        try await waitUntil { await fixture.calls >= 1 }
         let second = Task { try await client.data(for: request) }
-        while await client.subscriberCount < 2 { await Task.yield() }
+        defer { second.cancel() }
+        try await waitUntil { await client.subscriberCount >= 2 }
         first.cancel()
         do { _ = try await first.value; Issue.record("Cancellation must throw") } catch is CancellationError {} catch { throw error }
         #expect(await fixture.calls == 1)
@@ -139,6 +141,12 @@ struct WalkingRoutingTests {
         second.cancel()
         do { _ = try await second.value; Issue.record("Cancellation must throw") } catch is CancellationError {} catch { throw error }
         #expect(await fixture.peakActive == 1)
+    }
+
+    @Test func geometryRequestIdentifiesCurrentGitHubProject() throws {
+        let url = try #require(URL(string: "https://example.test/route"))
+        let request = try ValhallaWalkingProvider.routeRequest(Self.leg(0, 1), to: url)
+        #expect(request.value(forHTTPHeaderField: "X-Client-Id") == "github.com/Rinko-krdk/SeichiTabi")
     }
 
     @Test func successfulDeduplicationCreditsOneRequestAndConcurrencyStaysBounded() async throws {
@@ -152,8 +160,14 @@ struct WalkingRoutingTests {
         let duplicate = Task { try await client.data(for: a) }
         let second = Task { try await client.data(for: b) }
         let queued = Task { try await client.data(for: c) }
-        await fixture.waitForCalls(2)
-        while await client.subscriberCount < 4 { await Task.yield() }
+        defer {
+            first.cancel()
+            duplicate.cancel()
+            second.cancel()
+            queued.cancel()
+        }
+        try await waitUntil { await fixture.calls >= 2 }
+        try await waitUntil { await client.subscriberCount >= 4 }
         #expect(await fixture.calls == 2)
         await fixture.unblock()
         let receipts = try await [first.value, duplicate.value, second.value, queued.value]

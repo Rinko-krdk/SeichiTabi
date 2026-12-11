@@ -29,7 +29,7 @@ nonisolated struct ValhallaMatrix {
 
         var request = URLRequest(url: url, timeoutInterval: 15)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("seichitabi", forHTTPHeaderField: "X-Client-Id")
+        request.setValue(AppProject.clientID, forHTTPHeaderField: "X-Client-Id")
         return request
     }
 

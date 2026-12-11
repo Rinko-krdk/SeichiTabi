@@ -11,7 +11,12 @@ import SwiftData
 struct PlanDetailView: View {
     
     let plan: PilgrimagePlan
-    @State private var viewModel = PlanDetailViewModel()
+    private enum SpotEntry: String, Identifiable {
+        case manual, anitabi
+        var id: String { rawValue }
+    }
+
+    @State private var spotEntry: SpotEntry?
     @State private var selectedSpot: PilgrimageSpot?
     @State private var showMap = false
     @State private var showEditPlan = false
@@ -129,15 +134,15 @@ struct PlanDetailView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Button("Add Manually", systemImage: "mappin") { viewModel.spotEntry = .manual }
-                    Button("Choose from Anitabi", systemImage: "map") { viewModel.spotEntry = .anitabi }
+                    Button("Add Manually", systemImage: "mappin") { spotEntry = .manual }
+                    Button("Choose from Anitabi", systemImage: "map") { spotEntry = .anitabi }
                 } label: {
                     Label("Add Spot", systemImage: "plus")
                         .labelStyle(.iconOnly)
                 }
             }
         }
-        .sheet(item: $viewModel.spotEntry) { entry in
+        .sheet(item: $spotEntry) { entry in
             switch entry {
             case .manual:
                 NavigationStack { AddSpotView(plan: plan) }

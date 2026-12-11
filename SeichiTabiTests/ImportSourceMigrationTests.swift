@@ -120,10 +120,13 @@ struct ImportSourceMigrationTests {
         #expect(legacy.latitude == 100 && legacy.isVisited && legacy.isFavorite)
         #expect(legacy.anitabiBangumiID == nil && legacy.anitabiPointID == nil && legacy.sourceAnimeTitle == nil)
         #expect(legacy.visitLogs.first?.id == logID && legacy.visitLogs.first?.notes == "Legacy memory")
-        let imported = PilgrimageSpot(name: "Station", address: "Tokyo", latitude: 35, longitude: 139,
-            anitabiBangumiID: 2, anitabiPointID: "station", sourceAnimeTitle: "Another work")
-        let result = try ImportedPlanSaveService().append([imported], to: plan, in: context)
-        #expect(result.addedSpotCount == 1 && plan.spots.count == 2)
+        let source = AnitabiSpotSource(key: try #require(AnitabiSourceKey(bangumiID: 2, pointID: "station")),
+            workTitle: "Another work", imageURL: nil, origin: nil, originURL: nil)
+        let draft = SpotDraft(name: "Station", address: "Tokyo",
+            coordinate: SpotCoordinate(latitude: 35, longitude: 139), isFavorite: false, isVisited: false,
+            anitabiSource: source)
+        try SpotSaveService().add(draft, to: plan, in: context)
+        #expect(plan.spots.count == 2)
         let newSpot = try #require(plan.spots.first { $0.anitabiSourceKey != nil })
         try VisitLogSaveService().save(for: newSpot, date: date, in: context)
         let reopened = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url))
