@@ -88,6 +88,8 @@ struct AtlasMapView: View {
                         }
                 }
                 .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationCornerRadius(28)
             }
         }
     }
@@ -105,7 +107,7 @@ struct AtlasMapView: View {
             }
             .buttonStyle(.borderedProminent)
             .buttonBorderShape(.capsule)
-            .disabled(model.index == nil && model.network == nil)
+            .disabled(model.index == nil && model.network == nil && model.favorites.locations.isEmpty)
 
             Button {
                 fitFilter()

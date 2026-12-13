@@ -7,6 +7,7 @@ struct AtlasBrowseView: View {
     let showWorkOnMap: (AtlasWork) -> Void
 
     @State private var query = ""
+    @State private var favoritesOnly = false
 
     var body: some View {
         NavigationStack {
@@ -25,7 +26,12 @@ struct AtlasBrowseView: View {
                         }
                     }
                 }
-                if let index = model.index {
+                Section {
+                    Toggle("Favorites Only", isOn: $favoritesOnly)
+                }
+                if favoritesOnly {
+                    favoriteLocations
+                } else if let index = model.index {
                     filters
                     let results = AtlasFilter(seriesID: model.filter.seriesID).search(index.works, query: query)
                     Section("Works") {
@@ -75,6 +81,30 @@ struct AtlasBrowseView: View {
             if let workID = model.filter.workID, let work = model.index?.worksByID[workID] {
                 LabeledContent("Work", value: work.title)
                 Button("Clear Work Filter") { model.filter.workID = nil }
+            }
+        }
+    }
+
+    private var favoriteLocations: some View {
+        let saved = model.favorites.locations.filter { location in
+            query.isEmpty || location.title.localizedStandardContains(query)
+                || location.workTitle.localizedStandardContains(query)
+        }
+        return Section("Favorites") {
+            if let error = model.favorites.readError {
+                Text(error).foregroundStyle(.secondary)
+            } else if saved.isEmpty {
+                Text("No favorite locations").foregroundStyle(.secondary)
+            }
+            ForEach(saved) { location in
+                NavigationLink {
+                    AtlasSpotDetailView(point: location.point, model: model, showOnMap: showOnMap)
+                } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(location.title)
+                        Text(location.workTitle).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
             }
         }
     }

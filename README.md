@@ -6,7 +6,7 @@ In Plan Detail, open **Pilgrimage Planning** to recommend walking groups for up 
 
 ## Current capabilities
 
-**Atlas** opens on the pilgrimage map. A personal Debug build can show a local coordinate sample on first launch. Use **Browse Atlas** to search for works. Visible Debug map markers can display Bangumi work covers. Home, Ongoing, History and Settings remain available in the tab bar. [Prototype configuration and iPhone checklist](changes/map-first-atlas.md)
+**Atlas** opens on the pilgrimage map. A personal Debug build can show a local coordinate sample on first launch. Use **Browse Atlas** to search for works or show saved Atlas favorites. Location cards offer a reference image, Apple Maps navigation and Favorite. Weather currently displays an unavailable state. Visible Debug map markers can display Bangumi work covers. Home, Ongoing, History and Settings remain available in the tab bar. [Prototype configuration and iPhone checklist](changes/map-first-atlas.md)
 
 Create and manage plans and spots, mark favorites and visits, check the map, and revisit completed plans in History. Spot photos can be picked from the photo library, and imported Anitabi spots can show attributed remote images.
 
