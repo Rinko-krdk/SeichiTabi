@@ -434,6 +434,11 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = FWRG9Z6BPZ;
 				ENABLE_PREVIEWS = YES;
+				EXCLUDED_SOURCE_FILE_NAMES = (
+					"$(inherited)",
+					"atlas-local-index.json",
+					AtlasLocalMedia.bundle,
+				);
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/SeichiTabi-Info.plist";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

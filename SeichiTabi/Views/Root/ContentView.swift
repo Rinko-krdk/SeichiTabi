@@ -10,14 +10,20 @@ import SwiftData
 
 struct ContentView: View {
     enum Tab {
-        case home, ongoing, history, settings
+        case atlas, home, ongoing, history, settings
     }
     
-    @State private var selection: Tab = .home
+    @State private var selection: Tab = .atlas
     @AppStorage(AppAppearance.storageKey) private var appearance: AppAppearance = .system
 
     var body: some View {
         TabView(selection: $selection) {
+            AtlasMapView()
+                .tabItem {
+                    Label("Atlas", systemImage: "map")
+                }
+                .tag(Tab.atlas)
+
             HomeView()
                 .tabItem {
                     Label("Home", systemImage: "map.fill")

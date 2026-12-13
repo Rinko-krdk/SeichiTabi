@@ -14,6 +14,10 @@ The primary flow is find places → arrange walking groups → review and adjust
 
 The developer accepted the spatial planner's iPhone entry switch. Production matrix and route endpoints, attribution, capacity and the public recommendation limit still need confirmation. Release endpoint values are empty. [Planning acceptance](../changes/spatial-pilgrimage-planning/tasks.md)
 
+## Atlas prototype
+
+Atlas can show a bundled local coordinate sample on first launch in a personal Debug build. Debug can display Bangumi covers for visible locations and refresh coordinates through authorized cache-first downloads. Live endpoint and screenshot checks remain pending permission confirmation. The prototype provides local work and series search, viewport-based marker limits and source-attributed spot details. The developer’s iPhone interaction and performance checks are pending. [Prototype acceptance](../changes/map-first-atlas.md)
+
 ## Release work and verification
 
 - Editor autosave, one-tap check-in and Anitabi single-spot selection are implemented. Their remaining interaction acceptance stays recorded in the corresponding change. [Autosave](../changes/editor-autosave.md) · [Check-in](../changes/spot-check-in-simplification.md) · [Anitabi](../changes/anitabi-spot-selection.md)

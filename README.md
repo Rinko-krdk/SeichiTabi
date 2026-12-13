@@ -6,6 +6,8 @@ In Plan Detail, open **Pilgrimage Planning** to recommend walking groups for up 
 
 ## Current capabilities
 
+**Atlas** opens on the pilgrimage map. A personal Debug build can show a local coordinate sample on first launch. Use **Browse Atlas** to search for works. Visible Debug map markers can display Bangumi work covers. Home, Ongoing, History and Settings remain available in the tab bar. [Prototype configuration and iPhone checklist](changes/map-first-atlas.md)
+
 Create and manage plans and spots, mark favorites and visits, check the map, and revisit completed plans in History. Spot photos can be picked from the photo library, and imported Anitabi spots can show attributed remote images.
 
 Ongoing now has a scrollable Ready page, persistent pending/ongoing/completed plan states, Stop/Resume and confirmed completion. Multiple plans can remain ongoing; reopening the app returns to Ready. The active dashboard includes a map with visit-status markers and an expanded view. Spot entry supports pasted Apple Maps place links and manual decimal coordinates before explicitly saving. Open Apple Maps, select a place or dropped pin, share/copy the link and paste it in Add Spot. Plan and spot maps exclude invalid coordinates. Plan/spot deletion explicitly saves and cascades through visit logs, with visible failure feedback and targeted recovery. UI acceptance remains developer-run.
@@ -99,3 +101,5 @@ Use `$daily-starter` when you need to recover context and select a task, and `$w
 The repository's original code, documentation and light and dark app icons are available under the [MIT License](LICENSE).
 
 Work search uses [Bangumi](https://bgm.tv/about/copyright). Spot metadata and attributed remote images come from [Anitabi](https://github.com/anitabi/anitabi.cn-document/blob/main/api.md). Map display uses [Apple MapKit](https://developer.apple.com/maps/). Walking estimates and geometry use a configured [Valhalla](https://valhalla.github.io/valhalla/) service. The public Valhalla demo uses [OpenStreetMap data](https://www.openstreetmap.org/copyright). External services and their content are subject to their respective terms and licenses.
+
+For a personal Debug build, copy the local `~/anitabi-index.json` to `SeichiTabi/Resources/atlas-local-index.json` before building. Git ignores this local resource and the Release configuration excludes it. Atlas uses a valid cache first and reads the bundled coordinates directly when needed. Optional Debug artwork adds local work icons and attributed scene images. Markers without a local icon request the work cover from Bangumi. [Local artwork setup](changes/map-first-atlas.md#local-artwork-and-nearby-locations) · [Data permissions](changes/map-first-atlas.md#data-and-permissions).

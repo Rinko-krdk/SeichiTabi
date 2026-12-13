@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated struct AnitabiSourceKey: Hashable {
+nonisolated struct AnitabiSourceKey: Hashable, Sendable {
     let bangumiID: Int
     let pointID: String
 

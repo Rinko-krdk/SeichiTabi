@@ -20,7 +20,7 @@ enum AppleMapsLinkError: LocalizedError {
 }
 
 // A short link is expanded one hop at a time. Never follow redirects to other hosts.
-private final class AppleMapsNoRedirect: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+final class RejectHTTPRedirects: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     nonisolated func urlSession(_ session: URLSession, task: URLSessionTask,
         willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
         completionHandler: @escaping (URLRequest?) -> Void) { completionHandler(nil) }
@@ -29,7 +29,7 @@ private final class AppleMapsNoRedirect: NSObject, URLSessionTaskDelegate, @unch
 struct AppleMapsLinkService {
     private let redirect: (URL) async throws -> URL
     init(redirect: @escaping (URL) async throws -> URL = { url in
-        let session = URLSession(configuration: .ephemeral, delegate: AppleMapsNoRedirect(), delegateQueue: nil)
+        let session = URLSession(configuration: .ephemeral, delegate: RejectHTTPRedirects(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
         var request = URLRequest(url: url)
         request.timeoutInterval = 15

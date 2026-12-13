@@ -15,16 +15,21 @@ enum AnitabiAPIError: LocalizedError {
 final class AnitabiAPIService {
     private let baseURL = URL(string: "https://api.anitabi.cn")!
 
-    private func get<T: Decodable>(_ path: String, as type: T.Type) async throws -> T {
-        let url = baseURL.appendingPathComponent(path)
-        let (data, response) = try await URLSession.shared.data(from: url)
+    private func get<T: Decodable>(_ path: String, query: [URLQueryItem] = [], as type: T.Type) async throws -> T {
+        var components = URLComponents(url: baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)
+        if !query.isEmpty { components?.queryItems = query }
+        guard let url = components?.url else { throw AnitabiAPIError.invalidURL }
+        var request = URLRequest(url: url, timeoutInterval: 15)
+        request.setValue(AppProject.userAgent, forHTTPHeaderField: "User-Agent")
+        let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw AnitabiAPIError.invalidResponse }
         guard (200..<300).contains(http.statusCode) else { throw AnitabiAPIError.badStatusCode(http.statusCode) }
         return try JSONDecoder().decode(T.self, from: data)
     }
 
-    func fetchDetails(subjectID: Int) async throws -> [AnitabiDetailPoint] {
-        try await get("bangumi/\(subjectID)/points/detail", as: [AnitabiDetailPoint].self)
+    func fetchDetails(subjectID: Int, onlyWithImages: Bool = false) async throws -> [AnitabiDetailPoint] {
+        let query = onlyWithImages ? [URLQueryItem(name: "haveImage", value: "true")] : []
+        return try await get("bangumi/\(subjectID)/points/detail", query: query, as: [AnitabiDetailPoint].self)
     }
 
     func search(_ keyword: String, offset: Int) async throws -> BangumiSearchPage {

@@ -1,6 +1,6 @@
 import Foundation
 
-struct AnitabiDetailPoint: Decodable {
+nonisolated struct AnitabiDetailPoint: Decodable, Sendable {
     let id: String
     let cn: String?
     let name: String

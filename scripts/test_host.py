@@ -35,11 +35,15 @@ def main():
         "RemoteModels/AnitabiBangumiResponse.swift",
         "ViewModels/AnitabiSpotPickerViewModel.swift", "Services/AnitabiAPIService.swift",
         "Services/AppleMapsLinkService.swift", "Services/SpotPhotoEncoding.swift",
+        "RemoteModels/AtlasCatalogue.swift", "Services/AtlasCatalogueStore.swift", "Services/AnitabiAtlasClient.swift",
+        "Utilities/AtlasViewport.swift", "ViewModels/AtlasViewModel.swift",
+        "Services/AtlasLocalMedia.swift", "Services/AtlasWorkCovers.swift", "Services/AtlasPublicScreenshots.swift", "Utilities/AtlasNearbyLocation.swift",
     ]
     tests = [
         "SpatialRouteTests.swift", "ValhallaMatrixTests.swift", "RouteMapLinkTests.swift", "WalkingRoutingTests.swift", "OngoingTests.swift", "OngoingMigrationTests.swift", "BackupTests.swift", "VisitDataCleanupTests.swift",
         "PlanMapLayoutTests.swift", "VisitLogTests.swift", "VisitLogMigrationTests.swift",
         "PersistenceIntegrityTests.swift", "EditorAutosaveTests.swift", "CoordinateImportTests.swift", "DeletionMigrationTests.swift",
+        "AtlasCatalogueTests.swift",
         "ImportSourceMigrationTests.swift", "AnitabiDetailsTests.swift", "AttributionMigrationTests.swift", "SpotNoteMigrationTests.swift", "AppleMapsLinkTests.swift", "SpotPhotoTests.swift",
     ]
     with tempfile.TemporaryDirectory(prefix="SeichiTabiHostChecks-") as directory:

@@ -24,4 +24,8 @@ __pycache__/
 !.env.example
 *.p12
 *.mobileprovision
+# Personal Debug Atlas resources.
+/SeichiTabi/Resources/atlas-local-index.json
+/SeichiTabi/Resources/AtlasLocalMedia.bundle/
+
 # Keep source, project docs, shared Xcode configuration and agent instructions tracked.
