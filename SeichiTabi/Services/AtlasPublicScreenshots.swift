@@ -4,6 +4,8 @@ nonisolated struct AtlasPublicScreenshot {
     let id: AnitabiSourceKey
     let title: String?
     let imageURL: URL
+    /// The same validated image URL without the preview size plan.
+    let highResolutionImageURL: URL?
     let credit: String
     let sourceURL: URL
 
@@ -28,10 +30,12 @@ nonisolated struct AtlasPublicScreenshot {
 
         components.queryItems = [URLQueryItem(name: "plan", value: "h360")]
         guard let imageURL = components.url else { return nil }
+        components.queryItems = nil
         self.id = id
         let title = (point.cn ?? point.name).trimmingCharacters(in: .whitespacesAndNewlines)
         self.title = title.isEmpty ? nil : title
         self.imageURL = imageURL
+        self.highResolutionImageURL = components.url
         self.credit = credit
         self.sourceURL = sourceURL
     }

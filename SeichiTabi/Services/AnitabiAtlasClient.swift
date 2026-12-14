@@ -74,7 +74,11 @@ nonisolated struct AnitabiAtlasClient: Sendable {
     }
 
     static func publicScreenshot(for reference: AtlasPublicScreenshot) async throws -> Data {
-        var request = URLRequest(url: reference.imageURL, timeoutInterval: 15)
+        try await publicScreenshot(from: reference.imageURL)
+    }
+
+    static func publicScreenshot(from url: URL) async throws -> Data {
+        var request = URLRequest(url: url, timeoutInterval: 15)
         request.setValue(AppProject.userAgent, forHTTPHeaderField: "User-Agent")
         return try screenshotData(from: await sendRequest(request))
     }

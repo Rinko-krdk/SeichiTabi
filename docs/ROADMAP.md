@@ -34,6 +34,7 @@ Atlas hides markers at country scale, samples at regional scale and restores nor
 - Phase 5 verification: developer device checks for the new store, Atlas favorite import, guide/place/visit flows and backup restore.
 - Confirm the old store backup exists before removing or ignoring any legacy data.
 - Live Atlas catalogue, screenshot and performance checks remain pending.
+- Compare Photos uses a vertical stack, optional capture footer, and PNG export saved to Photos. iPhone acceptance is developer-run. [Change record](../changes/photo-comparison.md)
 - No App Store release, public backend, cloud sync or production data distribution is planned.
 - Collection favorite/guide/visit behavior is implemented; no further collection features are planned.
 

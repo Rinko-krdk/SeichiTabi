@@ -34,6 +34,7 @@ def main():
         "Utilities/MapDirections.swift",
         "Utilities/DistanceText.swift",
         "Utilities/RecentWorkSearches.swift",
+        "Utilities/ComparePhotosState.swift", "Utilities/ComparisonImageData.swift", "Utilities/ComparisonShareImage.swift",
         "RemoteModels/AnitabiBangumiResponse.swift",
         "RemoteModels/AtlasCatalogue.swift", "Services/AtlasCatalogueStore.swift", "Services/AnitabiAtlasClient.swift",
         "Utilities/AtlasViewport.swift", "ViewModels/AtlasViewModel.swift",
@@ -48,6 +49,7 @@ def main():
         "MapDirectionsTests.swift",
         "DistanceTextTests.swift",
         "RecentWorkSearchesTests.swift",
+        "ComparePhotosStateTests.swift", "ComparisonImageDataTests.swift",
     ]
     with tempfile.TemporaryDirectory(prefix="SeichiTabiHostChecks-") as directory:
         workspace = Path(directory)

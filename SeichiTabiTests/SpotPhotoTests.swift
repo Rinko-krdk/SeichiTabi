@@ -11,7 +11,7 @@ struct SpotPhotoTests {
     private enum Failure: Error { case simulated }
     private let schema = Schema([Guide.self, GuidePlace.self, SavedPlace.self, VisitLog.self])
 
-    @Test func largePhotoIsConvertedToBoundedJPEG() throws {
+    @Test func importPreservesPickerBytes() throws {
         let context = try #require(CGContext(data: nil, width: 2000, height: 1000, bitsPerComponent: 8,
                                              bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                              bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
@@ -22,17 +22,13 @@ struct SpotPhotoTests {
         let destination = try #require(CGImageDestinationCreateWithData(original, UTType.png.identifier as CFString, 1, nil))
         CGImageDestinationAddImage(destination, image, nil)
         #expect(CGImageDestinationFinalize(destination))
-        let jpeg = try SpotPhotoEncoding.jpeg(from: original as Data)
-        let source = try #require(CGImageSourceCreateWithData(jpeg as CFData, nil))
-        let decoded = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
-        #expect(decoded.width == 1600 && decoded.height == 800)
-        #expect((CGImageSourceGetType(source) as String?) == UTType.jpeg.identifier)
+        let imported = try SpotPhotoEncoding.original(from: original as Data)
+        #expect(imported == original as Data)
     }
 
-    @Test func unreadableAndOversizedInputsAreRejected() {
-        #expect(throws: SpotPhotoEncoding.Failure.self) { try SpotPhotoEncoding.jpeg(from: Data([1, 2, 3])) }
-        #expect(throws: SpotPhotoEncoding.Failure.self) {
-            try SpotPhotoEncoding.jpeg(from: Data(repeating: 0, count: 30 * 1024 * 1024 + 1))
+    @Test func unreadableInputIsRejected() {
+        #expect(throws: ComparisonImageData.Failure.self) {
+            try SpotPhotoEncoding.original(from: Data([1, 2, 3]))
         }
     }
 

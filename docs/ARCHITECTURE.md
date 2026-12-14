@@ -55,6 +55,10 @@ Atlas and Anime use `AtlasCatalogueStore`, `AnitabiAtlasClient`, `AtlasLocalMedi
 
 The Atlas place card's Favorite action calls `SavedPlaceService.toggleFavorite`; Add to Guide ensures the same `SavedPlace` and creates a `GuidePlace`; Check In opens the shared foreground location flow. A place already saved is reused rather than duplicated; a failed identity fetch aborts creation. Available image/source metadata fills existing snapshot fields without replacing personal edits. The card links to `PlaceDetailView` for personal photos and editing. The Favorite state is read from `SavedPlace`, not UserDefaults. Atlas Browse Favorites Only queries favorite saved places.
 
+### Photo comparison
+
+Atlas and Place Detail share `ComparePhotosView`. The comparison session keeps the current PhotosPicker file representation in memory. Saved places persist the supplied bytes in external SwiftData storage. `ComparisonCanvas` shares the vertical layout and optional capture footer between preview and full-resolution PNG export. Automatically loaded and manually selected references use the same export flow.
+
 ### Visits
 
 `CheckInLocationService` requests one foreground CoreLocation fix with When In Use permission. `VisitCheckInPolicy` validates the fix's coordinate, age, horizontal accuracy and distance against the centralized 100 m radius. `SavedPlaceService.checkIn` repeats validation and checks for a same-day visit in the write context before saving the actual time and local-day identifier; it rolls back a failed insert. The Place Detail section and Atlas sheet call this same path. `VisitLogsSection` keeps a separate history and deletion action. `isVisited` remains derived from all historical visits. No background tracking or independent visited toggle is used.

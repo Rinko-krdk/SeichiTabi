@@ -24,6 +24,7 @@ struct PlaceDetailView: View {
     @State private var deleteError: String?
     @State private var showAddToGuide = false
     @State private var navigationError: String?
+    @State private var showCompare = false
 
     init(place: SavedPlace) {
         self.place = place
@@ -70,6 +71,9 @@ struct PlaceDetailView: View {
                 Section("Source Work") { Text(work) }
             }
             SpotPhotoPicker(photoData: tracking($photoData, didChange: stagePhoto), isLoading: $isLoadingPhoto)
+            Section {
+                ComparePhotosEntry(style: .formRow) { showCompare = true }
+            }
             CoordinateFields(
                 latitude: tracking($latitude) { _ in stageCoordinates() },
                 longitude: tracking($longitude) { _ in stageCoordinates() },
@@ -157,6 +161,13 @@ struct PlaceDetailView: View {
         .operationError("Couldn't Navigate", message: $navigationError)
         .sheet(isPresented: $showAddToGuide) {
             AddPlaceToGuideView(place: place)
+        }
+        .fullScreenCover(isPresented: $showCompare) {
+            ComparePhotosView(input: ComparePhotosInput(
+                referencePoint: place.atlasKey,
+                atlas: nil,
+                savedPhotoData: place.photoData, placeName: place.name, workName: place.sourceAnimeTitle
+            ))
         }
     }
 

@@ -11,8 +11,8 @@ struct SpotPhotoPicker: View {
 
     var body: some View {
         Section(title) {
-            if let photoData, let image = UIImage(data: photoData) {
-                Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 220)
+            if let photoData {
+                PlacePhotoPreview(data: photoData, maxPixels: 800).scaledToFit().frame(maxHeight: 220)
                     .accessibilityLabel("Selected \(title.lowercased())")
             }
             PhotosPicker(selection: Binding(get: { selectedItem }, set: { item in
@@ -20,7 +20,7 @@ struct SpotPhotoPicker: View {
                 loadID = UUID()
                 isLoading = item != nil
                 selectedItem = item
-            }), matching: .images) {
+            }), matching: .images, preferredItemEncoding: .current) {
                 Label(photoData == nil ? "Choose Photo" : "Replace Photo", systemImage: "photo.on.rectangle")
             }
             if isLoading { ProgressView("Loading photo…") }
@@ -38,8 +38,8 @@ struct SpotPhotoPicker: View {
             isLoading = true; errorMessage = nil
             defer { if loadID == token { isLoading = false } }
             do {
-                guard let data = try await selectedItem.loadTransferable(type: Data.self) else { throw SpotPhotoEncoding.Failure.unreadable }
-                let prepared = try await Task.detached(priority: .userInitiated) { try SpotPhotoEncoding.jpeg(from: data) }.value
+                guard let data = try await selectedItem.loadTransferable(type: Data.self) else { throw ComparisonImageData.Failure.unreadable }
+                let prepared = try await Task.detached(priority: .userInitiated) { try SpotPhotoEncoding.original(from: data) }.value
                 guard loadID == token, !Task.isCancelled else { return }
                 photoData = prepared
             } catch {
@@ -50,5 +50,28 @@ struct SpotPhotoPicker: View {
             }
         }
         .onDisappear { loadID = UUID(); isLoading = false }
+    }
+}
+
+struct PlacePhotoPreview: View {
+    let data: Data
+    let maxPixels: Int
+    @State private var image: UIImage?
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image).resizable()
+            } else {
+                Image(systemName: "photo")
+            }
+        }
+        .task(id: data) {
+            image = nil
+            let preview = await Task.detached { [data, maxPixels] in
+                try? ComparisonImageData.makePreview(from: data, maxPixels: maxPixels)
+            }.value
+            if !Task.isCancelled, let preview { image = UIImage(cgImage: preview.image) }
+        }
     }
 }

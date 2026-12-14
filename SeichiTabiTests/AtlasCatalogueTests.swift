@@ -640,6 +640,8 @@ struct AtlasPublicScreenshotTests {
         let preview = try #require(await service.reference(for: first))
         #expect(preview.id == first && preview.credit == "Work 22759")
         #expect(preview.imageURL.query == "plan=h360")
+        #expect(preview.highResolutionImageURL?.query == nil)
+        #expect(preview.highResolutionImageURL?.path == preview.imageURL.path)
         #expect(preview.sourceURL.host == "example.com")
         #expect(try await service.reference(for: absent) == nil)
         #expect(try await service.reference(for: second)?.credit == "Work 49892")
@@ -657,6 +659,7 @@ struct AtlasPublicScreenshotTests {
             let preview = try #require(AtlasPublicScreenshot(workID: 115908, point: row))
             #expect(preview.id.pointID == "spot")
             #expect(preview.imageURL.path == "/\(path)")
+            #expect(preview.highResolutionImageURL?.path == "/\(path)")
         }
     }
 

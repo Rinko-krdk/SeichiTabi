@@ -15,6 +15,7 @@ struct AtlasSpotDetailView: View {
     @State private var showsMetadata = false
     @State private var showAddToGuide = false
     @State private var showCheckIn = false
+    @State private var showCompare = false
 
     private var savedPlace: SavedPlace? {
         savedPlaces.first { $0.atlasKey == point.id }
@@ -49,6 +50,8 @@ struct AtlasSpotDetailView: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     actions.padding(.top, 4)
+                    ComparePhotosEntry { showCompare = true }
+                        .padding(.top, 4)
                 }
 
                 if place.credit != nil || place.imageSource != nil {
@@ -127,6 +130,13 @@ struct AtlasSpotDetailView: View {
                 }
             }
             .presentationDetents([.medium])
+        }
+        .fullScreenCover(isPresented: $showCompare) {
+            ComparePhotosView(input: ComparePhotosInput(
+                referencePoint: point.id,
+                atlas: model,
+                savedPhotoData: savedPlace?.photoData, placeName: title, workName: workTitle
+            ))
         }
     }
 

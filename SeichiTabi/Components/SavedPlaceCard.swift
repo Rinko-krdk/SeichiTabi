@@ -56,8 +56,8 @@ struct SavedPlaceCard: View {
         ZStack {
             RoundedRectangle(cornerRadius: 12)
                 .fill(Color.blue.opacity(0.12))
-            if let data = place.photoData, let image = UIImage(data: data) {
-                Image(uiImage: image).resizable().scaledToFill()
+            if let data = place.photoData {
+                PlacePhotoPreview(data: data, maxPixels: 360).scaledToFill()
             } else {
                 remoteThumbnail
             }

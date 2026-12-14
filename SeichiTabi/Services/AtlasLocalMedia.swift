@@ -16,6 +16,13 @@ nonisolated struct AtlasArtwork: Sendable {
     }
 }
 
+/// Original bytes of a bundled sample screenshot, kept for comparison export.
+nonisolated struct AtlasLocalScreenshot: Sendable {
+    let data: Data
+    let credit: String
+    let source: String
+}
+
 actor AtlasLocalMedia {
     private nonisolated struct Asset: Decodable {
         let file: String
@@ -76,6 +83,17 @@ actor AtlasLocalMedia {
         return image(for: asset, maxPixels: 1_200)
     }
 
+    func screenshotData(for pointID: AnitabiSourceKey) -> AtlasLocalScreenshot? {
+        readManifest()
+        guard let asset = screenshotAssets[pointID], !Task.isCancelled else { return nil }
+        let credit = asset.credit.trimmingCharacters(in: .whitespacesAndNewlines)
+        let source = asset.source.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !credit.isEmpty, !source.isEmpty, let file = fileURL(for: asset),
+              let data = try? Data(contentsOf: file), !data.isEmpty,
+              data.count <= 8 * 1024 * 1024 else { return nil }
+        return AtlasLocalScreenshot(data: data, credit: credit, source: source)
+    }
+
     private func readManifest() {
         guard !hasReadManifest else { return }
         hasReadManifest = true
@@ -96,13 +114,20 @@ actor AtlasLocalMedia {
     private func image(for asset: Asset, maxPixels: Int) -> AtlasArtwork? {
         let credit = asset.credit.trimmingCharacters(in: .whitespacesAndNewlines)
         let source = asset.source.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let directory, !credit.isEmpty, !source.isEmpty else { return nil }
-        let file = directory.appendingPathComponent(asset.file)
-        guard file.lastPathComponent == asset.file,
-              ["png", "jpg", "jpeg", "heic", "webp"].contains(file.pathExtension.lowercased()),
-              file.resolvingSymlinksInPath().deletingLastPathComponent().path == directory.resolvingSymlinksInPath().path,
+        guard !credit.isEmpty, !source.isEmpty, let file = fileURL(for: asset),
               let imageSource = CGImageSourceCreateWithURL(file as CFURL, nil),
               let thumbnail = AtlasArtwork.thumbnail(from: imageSource, maxPixels: maxPixels) else { return nil }
         return AtlasArtwork(image: thumbnail, credit: credit, source: source)
+    }
+
+    private func fileURL(for asset: Asset) -> URL? {
+        guard let directory else { return nil }
+        let file = directory.appendingPathComponent(asset.file)
+        guard file.lastPathComponent == asset.file,
+              ["png", "jpg", "jpeg", "heic", "webp"].contains(file.pathExtension.lowercased()),
+              file.resolvingSymlinksInPath().deletingLastPathComponent().path == directory.resolvingSymlinksInPath().path else {
+            return nil
+        }
+        return file
     }
 }
