@@ -12,6 +12,8 @@ struct GuideDetailView: View {
     @State private var showMap = false
     @State private var confirmDelete = false
     @State private var errorMessage: String?
+    @State private var selectedPlace: SavedPlace?
+    @State private var isShowingPlaceDetail = false
 
     private var entries: [GuidePlace] {
         guide.entries.sorted { $0.position < $1.position }
@@ -37,10 +39,18 @@ struct GuideDetailView: View {
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(entries) { entry in
-                        NavigationLink {
-                            PlaceDetailView(place: entry.place)
-                        } label: {
-                            SavedPlaceCard(place: entry.place)
+                        VStack(spacing: 0) {
+                            Button {
+                                selectedPlace = entry.place
+                                isShowingPlaceDetail = true
+                            } label: {
+                                SavedPlaceCard(place: entry.place)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            if let next = nextEntry(after: entry) {
+                                PlaceConnectorRow(from: entry.place, to: next.place)
+                            }
                         }
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             Button("Remove", systemImage: "minus.circle") {
@@ -71,6 +81,11 @@ struct GuideDetailView: View {
             }
         }
         .navigationTitle("Guide")
+        .navigationDestination(isPresented: $isShowingPlaceDetail) {
+            if let selectedPlace {
+                PlaceDetailView(place: selectedPlace)
+            }
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -116,6 +131,12 @@ struct GuideDetailView: View {
         } catch {
             errorMessage = "The place couldn't be removed from this guide. Please try again.\n\(error.localizedDescription)"
         }
+    }
+
+    private func nextEntry(after entry: GuidePlace) -> GuidePlace? {
+        guard let index = entries.firstIndex(where: { $0.id == entry.id }),
+              entries.indices.contains(index + 1) else { return nil }
+        return entries[index + 1]
     }
 
     private func move(from source: IndexSet, to destination: Int) {

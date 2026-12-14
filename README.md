@@ -4,7 +4,7 @@ SeichiTabi is a personal, native iOS app for exploring anime pilgrimage location
 
 ## Current capabilities
 
-**Atlas** opens on the pilgrimage map. A personal Debug build can show a local coordinate sample on first launch and seed the shared device cache. Use **Browse Atlas** to search for works or show saved places. Location cards offer a reference image, Apple Maps navigation, Favorite and an entry to personal place details. Weather currently displays an unavailable state. Visible Debug map markers can display Bangumi work covers. [Prototype configuration and iPhone checklist](changes/map-first-atlas.md)
+**Atlas** opens on the pilgrimage map. A personal Debug build can show a local coordinate sample on first launch and seed the shared device cache. Use the **Search Work** field to find a work and show only its spots; recent work searches are kept locally, and **Anime** remains the full work browser. Location cards offer a reference image, Apple Maps navigation, Favorite and an entry to personal place details. Weather currently displays an unavailable state. Visible Debug map markers can display Bangumi work covers. [Prototype configuration and iPhone checklist](changes/map-first-atlas.md)
 
 **Anime** presents the same Atlas catalogue as a work browser. Search by title, open a work to see its place count and locations, or show the work on the Atlas map. Covers use the existing Atlas artwork pipeline.
 
