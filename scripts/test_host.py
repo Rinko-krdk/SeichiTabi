@@ -31,6 +31,9 @@ def main():
         "Services/FieldUpdate.swift", "Services/SpotPhotoEncoding.swift", "Services/AppleMapsLinkService.swift",
         "Utilities/PlaceMapLayout.swift", "Utilities/SpotCoordinate.swift",
         "Utilities/EditorAutosave.swift", "Utilities/AppProject.swift",
+        "Utilities/MapDirections.swift",
+        "Utilities/DistanceText.swift",
+        "Utilities/RecentWorkSearches.swift",
         "RemoteModels/AnitabiBangumiResponse.swift",
         "RemoteModels/AtlasCatalogue.swift", "Services/AtlasCatalogueStore.swift", "Services/AnitabiAtlasClient.swift",
         "Utilities/AtlasViewport.swift", "ViewModels/AtlasViewModel.swift",
@@ -42,6 +45,9 @@ def main():
         "AtlasFavoritesImportTests.swift", "AtlasCatalogueTests.swift", "AtlasPlaceCardTests.swift",
         "AppleMapsLinkTests.swift", "CoordinateImportTests.swift", "EditorAutosaveTests.swift",
         "PlaceMapLayoutTests.swift", "SpotPhotoTests.swift", "AnitabiDetailsTests.swift",
+        "MapDirectionsTests.swift",
+        "DistanceTextTests.swift",
+        "RecentWorkSearchesTests.swift",
     ]
     with tempfile.TemporaryDirectory(prefix="SeichiTabiHostChecks-") as directory:
         workspace = Path(directory)

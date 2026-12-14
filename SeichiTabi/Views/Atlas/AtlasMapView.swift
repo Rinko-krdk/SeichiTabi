@@ -1,15 +1,13 @@
 import CoreGraphics
 import MapKit
-import SwiftData
 import SwiftUI
 
 struct AtlasMapView: View {
     private enum Panel: Identifiable {
-        case browse, spot(AtlasPoint)
+        case spot(AtlasPoint)
 
         var id: String {
             switch self {
-            case .browse: "browse"
             case .spot(let point): "spot-\(point.id.bangumiID)-\(point.id.pointID)"
             }
         }
@@ -32,7 +30,6 @@ struct AtlasMapView: View {
 
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(AppPreferences.mapStyleKey) private var preferredMapStyle: PreferredMapStyle = .standard
-    @Query private var savedPlaces: [SavedPlace]
     @State private var position: MapCameraPosition = .region(initialRegion)
     @State private var viewport = initialViewport
     @State private var visiblePoints: [AtlasPoint] = []
@@ -82,7 +79,7 @@ struct AtlasMapView: View {
             viewport = AtlasViewport(rect: context.rect, cameraDistance: context.camera.distance)
         }
         .ignoresSafeArea(edges: .top)
-        .overlay(alignment: .topLeading) { controls.padding() }
+        .overlay(alignment: .topLeading) { WorkSearch(model: model).padding() }
         .overlay(alignment: .bottom) { status.padding() }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { Task { await model.start() } }
@@ -105,8 +102,6 @@ struct AtlasMapView: View {
         .task(id: visibleWorkIDs) { await loadWorkImages(for: visibleWorkIDs) }
         .sheet(item: $panel) { panel in
             switch panel {
-            case .browse:
-                AtlasBrowseView(model: model, showOnMap: showOnMap, showWorkOnMap: showWorkOnMap)
             case .spot(let point):
                 NavigationStack {
                     AtlasSpotDetailView(point: point, model: model)
@@ -127,31 +122,6 @@ struct AtlasMapView: View {
         MarkerRequest(revision: model.index?.revision, viewport: viewport, filter: model.filter, focused: focusedPoint)
     }
 
-    private var controls: some View {
-        HStack(spacing: 8) {
-            Button {
-                panel = .browse
-            } label: {
-                Label(model.filter == AtlasFilter() ? "Browse Atlas" : "Atlas Filtered", systemImage: "line.3.horizontal.decrease")
-            }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.capsule)
-            .disabled(model.index == nil && model.network == nil && savedPlaces.isEmpty)
-
-            Button {
-                fitFilter()
-            } label: {
-                Image(systemName: "scope")
-                    .accessibilityLabel("Fit matching locations")
-            }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.circle)
-            .background(.regularMaterial, in: Circle())
-            .disabled(model.index == nil)
-        }
-        .controlSize(.large)
-    }
-
     @ViewBuilder
     private var status: some View {
         if model.isLoading || (model.isRefreshing && model.index == nil) {
@@ -163,7 +133,7 @@ struct AtlasMapView: View {
         } else if model.index == nil {
             #if DEBUG
             if model.network != nil {
-                statusLabel(Text("Open Browse Atlas to refresh the catalogue."))
+                statusLabel(Text("The coordinate catalogue could not be loaded."))
             } else {
                 statusLabel(Text("The coordinate catalogue is unavailable in this build."))
             }
@@ -173,7 +143,7 @@ struct AtlasMapView: View {
         } else if visiblePoints.isEmpty {
             statusLabel(Text(spotDisplay == .hidden
                 ? "Zoom in to show pilgrimage locations."
-                : "No matching markers here. Pan or fit the map."))
+                : "No matching markers here. Pan or zoom out."))
         }
     }
 
@@ -249,15 +219,6 @@ struct AtlasMapView: View {
         CLLocationCoordinate2D(latitude: point.coordinate.latitude, longitude: point.coordinate.longitude)
     }
 
-    private func fitFilter() {
-        focusedPoint = nil
-        if model.filter == AtlasFilter() {
-            position = .region(Self.initialRegion)
-        } else if let works = model.index?.works {
-            frame(works.filter(model.filter.matches).flatMap(\.points))
-        }
-    }
-
     private func frame(_ points: [AtlasPoint]) {
         if points.count == 1, let point = points.first {
             focus(on: point)
@@ -266,20 +227,6 @@ struct AtlasMapView: View {
         })) {
             position = .region(region)
         }
-    }
-
-    private func showWorkOnMap(_ work: AtlasWork) {
-        panel = nil
-        model.filter.workID = work.id
-        fitFilter()
-    }
-
-    private func showOnMap(_ point: AtlasPoint) {
-        panel = nil
-        if let workID = model.filter.workID, workID != point.id.bangumiID {
-            model.filter.workID = nil
-        }
-        focus(on: point)
     }
 
     private func focus(on point: AtlasPoint) {

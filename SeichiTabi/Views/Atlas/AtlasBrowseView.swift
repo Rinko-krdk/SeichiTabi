@@ -1,4 +1,3 @@
-import CoreGraphics
 import SwiftData
 import SwiftUI
 
@@ -139,7 +138,7 @@ struct AtlasBrowseView: View {
 
     @ViewBuilder
     private func workCover(_ work: AtlasWork) -> some View {
-        AtlasWorkCover(workID: work.id, media: model.media, covers: model.covers)
+        WorkCoverIcon(workID: work.id, media: model.media, covers: model.covers)
     }
 }
 
@@ -160,37 +159,6 @@ private struct AtlasBrowsePointRow: View {
                     .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
                     .first { !$0.isEmpty }
             }
-        }
-    }
-}
-
-private struct AtlasWorkCover: View {
-    let workID: Int
-    let media: AtlasLocalMedia
-    let covers: AtlasWorkCovers?
-    @State private var image: CGImage?
-
-    var body: some View {
-        Group {
-            if let image {
-                Image(decorative: image, scale: 1)
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                Image(systemName: "film")
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .frame(width: 44, height: 60)
-        .background(Color(.secondarySystemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-        .task(id: workID) {
-            if let local = await media.icons(for: [workID])[workID] {
-                image = local.image
-                return
-            }
-            image = await covers?.cover(for: workID)
         }
     }
 }
