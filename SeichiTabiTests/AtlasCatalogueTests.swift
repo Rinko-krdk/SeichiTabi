@@ -428,29 +428,6 @@ private final class AtlasStartupObservation {
 }
 
 struct AtlasEnrichmentTests {
-    @Test func nearestExcludesCurrentOtherWorksAndDistantSpotsAndCapsResults() throws {
-        let origin = try point("origin", longitude: 136)
-        let sameLocation = try point("same-coordinate", longitude: 136)
-        let close = try point("close", longitude: 136.007)
-        let middle = try point("middle", longitude: 136.014)
-        let further = try point("further", longitude: 136.021)
-        let fifth = try point("fifth", longitude: 136.025)
-        let sixth = try point("sixth", longitude: 136.031)
-        let distant = try point("far", longitude: 136.1)
-        let other = try point("other-series", workID: 49892, longitude: 136)
-        let invalid = try point("invalid", longitude: 181)
-        let work = AtlasWork(id: 22759, title: "花咲くいろは", localizedTitle: nil,
-                             points: [distant, further, sixth, origin, fifth, middle, other, sameLocation, invalid, close])
-        let found = AtlasNearbyLocation.nearest(to: origin, in: work)
-
-        #expect(found.map(\.id) == [sameLocation.id, close.id, middle.id, further.id, fifth.id])
-        #expect(found.first?.distance == 0)
-        #expect(zip(found, found.dropFirst()).allSatisfy { $0.distance < $1.distance })
-
-        let sparse = AtlasWork(id: work.id, title: work.title, localizedTitle: nil, points: [origin, distant, other, invalid])
-        #expect(AtlasNearbyLocation.nearest(to: origin, in: sparse).isEmpty)
-    }
-
     @Test func optionalLocalMediaUsesCompositeIdentityAndKeepsCreditWithDecodedImages() async throws {
         let fixture = try AtlasFixture()
         defer { fixture.cleanUp() }

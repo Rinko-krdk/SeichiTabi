@@ -38,7 +38,7 @@ def main():
         "RemoteModels/AtlasCatalogue.swift", "Services/AtlasCatalogueStore.swift", "Services/AnitabiAtlasClient.swift",
         "Utilities/AtlasViewport.swift", "ViewModels/AtlasViewModel.swift",
         "Services/AtlasLocalMedia.swift", "Services/AtlasWorkCovers.swift", "Services/AtlasPublicScreenshots.swift",
-        "Services/AnitabiAPIService.swift", "Utilities/AtlasNearbyLocation.swift", "Utilities/AtlasPlaceActions.swift",
+        "Services/AnitabiAPIService.swift", "Utilities/AtlasPlaceActions.swift",
     ]
     tests = [
         "SavedPlaceTests.swift", "GuideTests.swift", "VisitLogTests.swift", "VisitCheckInTests.swift", "BackupTests.swift",
