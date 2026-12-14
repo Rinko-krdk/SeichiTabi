@@ -80,10 +80,17 @@ struct AtlasMapView: View {
         }
         .coordinateSpace(name: "AtlasMap")
         .ignoresSafeArea(edges: .top)
+        .overlay(alignment: .bottomTrailing) {
+            MapCompass(scope: mapScope)
+                .padding(.trailing, 16)
+                .safeAreaPadding(.bottom, 12)
+        }
         .overlay(alignment: .topLeading) {
             WorkSearch(model: model, onSelectWork: selectWork).padding()
         }
-        .overlay(alignment: .bottom) { status.padding() }
+        .overlay(alignment: .bottom) {
+            status.padding(.vertical).padding(.horizontal, 64)
+        }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { Task { await model.start() } }
         }
@@ -145,9 +152,7 @@ struct AtlasMapView: View {
             }
         }
         .mapStyle(preferredMapStyle.mapStyle)
-        .mapControls {
-            MapCompass()
-        }
+        .mapControls { }
     }
 
     private var currentLevel: AtlasViewport.PreviewLevel {
