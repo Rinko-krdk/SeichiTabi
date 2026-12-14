@@ -146,19 +146,46 @@ private struct AtlasBrowsePointRow: View {
     let point: AtlasPoint
     let model: AtlasViewModel
     let savedName: String?
-    @State private var detailName: String?
+    @Environment(\.displayScale) private var displayScale
+    @State private var detail: AtlasSpotDetail?
+    @State private var publicTitle: String?
+    @State private var preview: CGImage?
+
+    private var name: String {
+        [savedName, detail?.name, detail?.localizedName, publicTitle]
+            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first { !$0.isEmpty && $0 != point.id.pointID && $0 != String(point.id.bangumiID)
+                && $0 != String(localized: "Pilgrimage Location") }
+            ?? String(localized: "Unnamed Spot")
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(savedName ?? detailName ?? point.id.pointID)
-            Text(point.coordinate.atlasLabel).font(.caption).foregroundStyle(.secondary)
-        }
-        .task(id: model.detailRevision) {
-            if let detail = try? await model.store.detail(for: point.id) {
-                detailName = [detail.name, detail.localizedName]
-                    .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
-                    .first { !$0.isEmpty }
+        HStack(spacing: 12) {
+            Color(uiColor: .secondarySystemFill)
+                .frame(width: 84, height: 63)
+                .overlay {
+                    if let preview {
+                        Image(decorative: preview, scale: displayScale)
+                            .resizable()
+                            .scaledToFill()
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(name).font(.body.weight(.medium))
+                Text(point.coordinate.atlasLabel).font(.subheadline).foregroundStyle(.secondary)
             }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .task(id: model.detailRevision) {
+            let record = try? await model.store.detail(for: point.id)
+            guard !Task.isCancelled else { return }
+            detail = record
+            publicTitle = nil
+            let image = await model.spotThumbnail(for: point.id, record: record) { publicTitle = $0 }
+            if !Task.isCancelled { preview = image }
         }
     }
 }

@@ -43,6 +43,7 @@ nonisolated struct AtlasPublicScreenshot {
 
 final class AtlasPublicScreenshots {
     private let fetch: (Int) async throws -> [AnitabiDetailPoint]
+    private var pending: [Int: Task<[AnitabiSourceKey: AtlasPublicScreenshot], Error>] = [:]
     // A work lookup serves consecutive spots in the same area without repeated API calls.
     private var cachedWork: (id: Int, points: [AnitabiSourceKey: AtlasPublicScreenshot])?
 
@@ -71,17 +72,45 @@ final class AtlasPublicScreenshots {
         return components.url
     }
 
+    private var previewRetryAfter: [Int: Date] = [:]
+
+    func previewReference(for point: AnitabiSourceKey) async -> AtlasPublicScreenshot? {
+        let id = point.bangumiID
+        guard hasMetadata(for: id) || Date() >= (previewRetryAfter[id] ?? .distantPast) else { return nil }
+        do {
+            let result = try await reference(for: point)
+            previewRetryAfter[id] = nil
+            return result
+        } catch {
+            if !Task.isCancelled { previewRetryAfter[id] = Date().addingTimeInterval(60) }
+            return nil
+        }
+    }
+
+    func hasMetadata(for workID: Int) -> Bool {
+        cachedWork?.id == workID
+    }
+
     func reference(for point: AnitabiSourceKey) async throws -> AtlasPublicScreenshot? {
         if let cachedWork, cachedWork.id == point.bangumiID { return cachedWork.points[point] }
-        let rows = try await fetch(point.bangumiID)
-        try Task.checkCancellation()
-        var images: [AnitabiSourceKey: AtlasPublicScreenshot] = [:]
-        for row in rows {
-            if let screenshot = AtlasPublicScreenshot(workID: point.bangumiID, point: row) {
-                images[screenshot.id] = screenshot
-            }
+        let id = point.bangumiID
+        if let task = pending[id] {
+            return try await task.value[point]
         }
-        cachedWork = (point.bangumiID, images)
+        let task = Task { [fetch] in
+            var images: [AnitabiSourceKey: AtlasPublicScreenshot] = [:]
+            for row in try await fetch(id) {
+                if let screenshot = AtlasPublicScreenshot(workID: id, point: row) {
+                    images[screenshot.id] = screenshot
+                }
+            }
+            return images
+        }
+        pending[id] = task
+        defer { pending[id] = nil }
+        let images = try await task.value
+        cachedWork = (id, images)
+        try Task.checkCancellation()
         return images[point]
     }
 }

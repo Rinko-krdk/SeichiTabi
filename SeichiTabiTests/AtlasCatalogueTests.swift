@@ -464,6 +464,12 @@ struct AtlasEnrichmentTests {
         let other = try point("shared", workID: 49892, longitude: 136)
         let broken = try point("broken", longitude: 136)
         let missing = try point("missing", longitude: 136)
+        let preview = try #require(await media.localPreview(for: correct.id, maxPixels: 224))
+        #expect(await media.localPreview(for: correct.id, maxPixels: 224) === preview)
+        #expect(await media.localPreview(for: broken.id, maxPixels: 224) == nil)
+        #expect(await media.localPreview(for: other.id, maxPixels: 224) == nil)
+        #expect(await media.screenshotData(for: correct.id)?.data == image)
+
         let screenshot = try #require(await media.screenshot(for: correct.id))
         #expect(screenshot.credit == "Photo Artist" && screenshot.source == "Local archive")
         #expect(screenshot.image.height == 1)
@@ -487,7 +493,9 @@ struct AtlasCoverTests {
             .init(status: 302, headers: ["Location": "https://lain.bgm.tv/r/200/pic/cover/l/sample.jpg"]),
             .init(data: png, status: 200, headers: ["Content-Type": "image/png"])
         ])
-        let covers = AtlasWorkCovers { try await transport.send($0) }
+        let fixture = try AtlasFixture()
+        defer { fixture.cleanUp() }
+        let covers = AtlasWorkCovers(send: { try await transport.send($0) }, directory: fixture.cache)
 
         let first = try #require(await covers.cover(for: 22759))
         #expect(await covers.cover(for: 22759) === first)
@@ -623,6 +631,59 @@ private actor CoverTransport {
 }
 
 struct AtlasPublicScreenshotTests {
+    @Test @MainActor func previewLookupBacksOffWithoutBlockingExplicitDetailLookup() async throws {
+        var requests = 0
+        let service = AtlasPublicScreenshots { _ in
+            requests += 1
+            throw URLError(.notConnectedToInternet)
+        }
+        let first = try #require(AnitabiSourceKey(bangumiID: 22759, pointID: "first"))
+        let second = try #require(AnitabiSourceKey(bangumiID: 22759, pointID: "second"))
+        #expect(await service.previewReference(for: first) == nil)
+        #expect(await service.previewReference(for: second) == nil)
+        #expect(requests == 1)
+        _ = try? await service.reference(for: second)
+        #expect(requests == 2)
+    }
+
+    @Test func thumbnailSurvivesOfflineRestartAndIsScopedToSpotAndReference() async throws {
+        let fixture = try AtlasFixture()
+        defer { fixture.cleanUp() }
+        let directory = fixture.directory.appending(path: "Thumbnails")
+        let media = AtlasLocalMedia(directory: nil, previewDirectory: directory)
+        let point = try Self.row("shared", image: "https://image.anitabi.cn/points/22759/scene.jpg")
+        let reference = try #require(AtlasPublicScreenshot(workID: 22759, point: point))
+        let id = reference.id
+        let url = reference.imageURL
+        let image = try #require(Data(base64Encoded:
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOQrHgIAAIgAXPH1/6VAAAAAElFTkSuQmCC"))
+        let first = await media.remotePreview(for: id, url: url, publicReference: reference) { image }
+        let cached = await media.remotePreview(for: id, url: url) { Issue.record("Unexpected reload"); return Data() }
+        #expect(first != nil && first === cached)
+        let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        let jpeg = try #require(files.first { $0.pathExtension == "jpg" })
+        #expect(try Data(contentsOf: jpeg).starts(with: [0xff, 0xd8]))
+
+        let offline = AtlasLocalMedia(directory: nil, previewDirectory: directory)
+        let restored = try #require(await offline.cachedPublicPreview(for: id))
+        #expect(restored.0.width == 1 && restored.1 == "Example spot")
+        let other = try #require(AnitabiSourceKey(bangumiID: 49892, pointID: id.pointID))
+        #expect(await offline.cachedPublicPreview(for: other) == nil)
+        let miss = await offline.remotePreview(for: other, url: url) { throw URLError(.notConnectedToInternet) }
+        #expect(miss == nil)
+        let changed = await offline.remotePreview(for: id, url: url.appending(path: "changed")) { Data() }
+        #expect(changed == nil)
+        let retry = await offline.remotePreview(for: id, url: url.appending(path: "changed")) {
+            Issue.record("Immediate retry"); return image
+        }
+        #expect(retry == nil)
+
+        let limited = AtlasLocalMedia(directory: nil, previewDirectory: directory, diskBudget: 0)
+        let visible = await limited.remotePreview(for: other, url: url) { image }
+        #expect(visible != nil)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).isEmpty)
+    }
+
     @Test @MainActor func lookupMatchesTheSelectedPointWithinItsWorkAndReusesThatWorksMetadata() async throws {
         var requests: [Int] = []
         let service = AtlasPublicScreenshots { workID in
@@ -637,7 +698,10 @@ struct AtlasPublicScreenshotTests {
         let second = try #require(AnitabiSourceKey(bangumiID: 49892, pointID: "shared"))
         let absent = try #require(AnitabiSourceKey(bangumiID: 22759, pointID: "unmatched"))
 
+        async let simultaneous = service.reference(for: absent)
         let preview = try #require(await service.reference(for: first))
+        let missing = try await simultaneous
+        #expect(missing == nil)
         #expect(preview.id == first && preview.credit == "Work 22759")
         #expect(preview.imageURL.query == "plan=h360")
         #expect(preview.highResolutionImageURL?.query == nil)

@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Observation
 
@@ -19,6 +20,30 @@ final class AtlasViewModel {
     init(store: AtlasCatalogueStore = .local(), network: AnitabiAtlasClient? = .authorizedPreview()) {
         self.store = store
         self.network = network
+    }
+
+    func spotThumbnail(for id: AnitabiSourceKey, record: AtlasSpotDetail?,
+                       onTitle: (String?) -> Void = { _ in }) async -> CGImage? {
+        if let local = await self.media.localPreview(for: id, maxPixels: AtlasLocalMedia.previewPixels) { return local }
+        guard !Task.isCancelled else { return nil }
+        if let record, let network = self.network, let url = network.screenshotURL(for: record) {
+            return await self.media.remotePreview(for: id, url: url) {
+                try await network.screenshot(for: record)
+            }
+        }
+        guard let service = self.publicScreenshots else { return nil }
+        if !service.hasMetadata(for: id.bangumiID),
+           let (image, title) = await self.media.cachedPublicPreview(for: id) {
+            guard !Task.isCancelled else { return nil }
+            onTitle(title)
+            return image
+        }
+        guard !Task.isCancelled, let reference = await service.previewReference(for: id),
+              !Task.isCancelled else { return nil }
+        onTitle(reference.title)
+        return await self.media.remotePreview(for: id, url: reference.imageURL, publicReference: reference) {
+            try await AnitabiAtlasClient.publicScreenshot(for: reference)
+        }
     }
 
     func start() async {
