@@ -43,6 +43,10 @@ actor AtlasWorkCovers {
         #endif
     }
 
+    /// One app-wide instance so Atlas and Place maps share the in-memory and
+    /// disk cover cache instead of building a second cache.
+    nonisolated static let shared: AtlasWorkCovers? = preview()
+
     func cover(for workID: Int, now: Date = .now) async -> CGImage? {
         guard workID > 0, !Task.isCancelled else { return nil }
         let key = NSNumber(value: workID)

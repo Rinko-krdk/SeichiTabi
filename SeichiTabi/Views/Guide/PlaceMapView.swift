@@ -5,6 +5,8 @@ struct PlaceMapView: View {
     let name: String
     let latitude: Double
     let longitude: Double
+    var workID: Int? = nil
+
     @State private var position: MapCameraPosition = .automatic
     @AppStorage(AppPreferences.mapStyleKey) private var preferredMapStyle: PreferredMapStyle = .standard
 
@@ -16,7 +18,9 @@ struct PlaceMapView: View {
         Group {
             if coordinate.isValid {
                 Map(position: $position) {
-                    Marker(name, coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
+                    Annotation("", coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude), anchor: .center) {
+                        WorkMapAnnotation(workID: workID, title: name)
+                    }
                 }
                 .mapStyle(preferredMapStyle.mapStyle)
                 .onAppear { updateCamera() }

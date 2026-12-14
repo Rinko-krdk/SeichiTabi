@@ -37,16 +37,13 @@ struct GuideMapView: View {
             } else {
                 Map(position: $position, interactionModes: interactionModes) {
                     ForEach(visiblePlaces) { place in
-                        Marker(
-                            showsVisitStatus
-                                ? "\(place.name) · \(place.isVisited ? "Visited" : "Not visited")"
-                                : place.name,
-                            systemImage: showsVisitStatus
-                                ? PlaceMapLayout.markerSymbol(isVisited: place.isVisited)
-                                : "mappin",
-                            coordinate: coordinate(for: place).location
-                        )
-                        .tint(showsVisitStatus && place.isVisited ? .green : .blue)
+                        Annotation("", coordinate: coordinate(for: place).location, anchor: .center) {
+                            WorkMapAnnotation(
+                                workID: place.anitabiBangumiID,
+                                title: place.name,
+                                isVisited: showsVisitStatus && place.isVisited
+                            )
+                        }
                     }
                 }
                 .mapStyle(preferredMapStyle.mapStyle)

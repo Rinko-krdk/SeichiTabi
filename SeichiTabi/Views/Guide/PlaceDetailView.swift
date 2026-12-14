@@ -81,7 +81,8 @@ struct PlaceDetailView: View {
                 ZStack {
                     PlaceMapView(name: name,
                                  latitude: coordinate?.latitude ?? .nan,
-                                 longitude: coordinate?.longitude ?? .nan)
+                                 longitude: coordinate?.longitude ?? .nan,
+                                 workID: place.anitabiBangumiID)
                         .allowsHitTesting(false)
                     Color.clear
                         .contentShape(Rectangle())
@@ -98,7 +99,8 @@ struct PlaceDetailView: View {
                     NavigationStack {
                         PlaceMapDetailView(name: name,
                                            latitude: coordinate?.latitude ?? .nan,
-                                           longitude: coordinate?.longitude ?? .nan)
+                                           longitude: coordinate?.longitude ?? .nan,
+                                           workID: place.anitabiBangumiID)
                     }
                 }
             }

@@ -6,7 +6,7 @@ final class AtlasViewModel {
     let store: AtlasCatalogueStore
     let network: AnitabiAtlasClient?
     let media = AtlasLocalMedia.local()
-    let covers = AtlasWorkCovers.preview()
+    let covers = AtlasWorkCovers.shared
     let publicScreenshots = AtlasPublicScreenshots.preview()
     private(set) var index: AtlasIndex?
     private(set) var isLoading = true
