@@ -7,6 +7,26 @@ nonisolated struct AtlasViewport: Equatable, Sendable {
         case normal
     }
 
+    enum PreviewLevel: Equatable, Sendable {
+        case regional, city, street
+
+        private static let cityDistance = 25_000.0
+        private static let streetDistance = 2_500.0
+        private static let buffer = 0.1
+
+        static func level(distance: Double, previous: Self?) -> Self {
+            guard distance.isFinite, distance > 0 else { return .regional }
+            var city = cityDistance
+            var street = streetDistance
+            if let previous {
+                city *= previous == .regional ? 1 - buffer : 1 + buffer
+                street *= previous == .street ? 1 + buffer : 1 - buffer
+            }
+            if distance > city { return .regional }
+            return distance > street ? .city : .street
+        }
+    }
+
     let x: Double
     let y: Double
     let width: Double
@@ -55,13 +75,17 @@ nonisolated struct AtlasViewport: Equatable, Sendable {
         }
     }
 
-    // One representative per occupied cell. The grid is rebuilt for the current viewport only.
+    // Only exploration markers compete for a grid cell.
     func markers(
         in works: [AtlasWork],
         filter: AtlasFilter,
         focused: AnitabiSourceKey?,
         display: SpotDisplay = .normal
     ) -> [AtlasPoint] {
+        if let id = filter.workID {
+            // The catalogue validates every coordinate before publishing the work.
+            return works.first { $0.id == id }?.points ?? []
+        }
         guard display != .hidden,
               width.isFinite, height.isFinite, width > 0, height > 0, x.isFinite, y.isFinite else { return [] }
         let columns: Int

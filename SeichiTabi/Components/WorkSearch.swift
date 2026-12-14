@@ -5,6 +5,7 @@ import SwiftUI
 /// only when a work (or recent work) is chosen.
 struct WorkSearch: View {
     let model: AtlasViewModel
+    let onSelectWork: (AtlasWork) -> Void
 
     @State private var query = ""
     @FocusState private var isSearchFocused: Bool
@@ -84,6 +85,10 @@ struct WorkSearch: View {
             Text(work.title)
                 .font(.subheadline.weight(.medium))
                 .fixedSize(horizontal: false, vertical: true)
+            Text("· \(work.points.count) Spots")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize()
             Spacer(minLength: 0)
             Button {
                 model.filter.workID = nil
@@ -226,6 +231,7 @@ struct WorkSearch: View {
 
     private func select(_ work: AtlasWork) {
         model.filter.workID = work.id
+        onSelectWork(work)
         query = ""
         recentIDs = RecentWorkSearches.record(work.id)
         isSearchFocused = false

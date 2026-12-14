@@ -114,12 +114,29 @@ struct AtlasCatalogueTests {
         let far = AtlasViewport(rect: rect, cameraDistance: 500_000).markers(in: [work], filter: AtlasFilter(), focused: nil)
         let close = AtlasViewport(rect: rect, cameraDistance: 5_000).markers(in: [work], filter: AtlasFilter(), focused: focused.id)
 
+        let filtered = AtlasViewport(rect: rect, cameraDistance: 500_000)
+            .markers(in: [work], filter: AtlasFilter(workID: work.id), focused: nil, display: .hidden)
+        #expect(filtered.map(\.id) == work.points.map(\.id))
         #expect(far.count == 12 && close.count == 96)
         #expect(far.contains { $0.id.pointID.hasPrefix("cell-9-") })
         #expect(!close.contains { $0.id == outside.id })
         #expect(close.contains { $0.id == focused.id })
         #expect(AtlasViewport(rect: rect, cameraDistance: 5_000)
             .markers(in: [work], filter: AtlasFilter(workID: 49892), focused: nil).isEmpty)
+    }
+
+    @Test func filteredPreviewZoomKeepsItsLevelNearThresholds() {
+        typealias Level = AtlasViewport.PreviewLevel
+        #expect(Level.level(distance: .infinity, previous: nil) == .regional)
+        #expect(Level.level(distance: 26_000, previous: nil) == .regional)
+        #expect(Level.level(distance: 24_000, previous: nil) == .city)
+        #expect(Level.level(distance: 2_000, previous: nil) == .street)
+        #expect(Level.level(distance: 24_000, previous: .regional) == .regional)
+        #expect(Level.level(distance: 26_000, previous: .city) == .city)
+        #expect(Level.level(distance: 2_400, previous: .city) == .city)
+        #expect(Level.level(distance: 2_600, previous: .street) == .street)
+        #expect(Level.level(distance: 1_000, previous: .regional) == .street)
+        #expect(Level.level(distance: 50_000, previous: .street) == .regional)
     }
 
     @Test func spotDisplayHidesCountryScaleAndUsesHysteresis() {

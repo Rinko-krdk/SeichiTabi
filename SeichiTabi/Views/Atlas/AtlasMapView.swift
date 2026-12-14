@@ -16,7 +16,6 @@ struct AtlasMapView: View {
     private struct MarkerRequest: Equatable {
         let revision: String?
         let viewport: AtlasViewport
-        let filter: AtlasFilter
         let focused: AnitabiSourceKey?
     }
 
@@ -37,7 +36,15 @@ struct AtlasMapView: View {
     @State private var focusedPoint: AnitabiSourceKey?
     @State private var spotDisplay: AtlasViewport.SpotDisplay = .hidden
     @State private var panel: Panel?
+    @State private var previewCamera: MapCamera?
+    @State private var previewLevel: AtlasViewport.PreviewLevel?
+    @State private var displayedImages: Set<AnitabiSourceKey> = []
     @Namespace private var mapScope
+
+    private var selectedPoint: AnitabiSourceKey? {
+        if case .spot(let point) = panel { return point.id }
+        return nil
+    }
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
@@ -50,48 +57,45 @@ struct AtlasMapView: View {
     }
 
     private var mapContent: some View {
-        Map(position: $position, scope: mapScope) {
-            ForEach(visiblePoints) { point in
-                Annotation("", coordinate: location(of: point), anchor: .center) {
-                    Button {
-                        panel = .spot(point)
-                    } label: {
-                        workMarker(for: point)
-                            .frame(width: 32, height: 32)
-                            .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 7))
-                            .clipShape(RoundedRectangle(cornerRadius: 7))
-                            .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(.white, lineWidth: 1.5))
-                            .shadow(color: .black.opacity(0.25), radius: 3, y: 2)
-                            .frame(width: 44, height: 44)
-                            .contentShape(.interaction, RoundedRectangle(cornerRadius: 10))
+        MapReader { proxy in
+            atlasMap
+                .onMapCameraChange(frequency: model.filter.workID == nil ? .onEnd : .continuous) { context in
+                    viewport = AtlasViewport(rect: context.rect, cameraDistance: context.camera.distance)
+                    if model.filter.workID != nil {
+                        previewCamera = context.camera
+                        let level = AtlasViewport.PreviewLevel.level(distance: context.camera.distance, previous: previewLevel)
+                        if level != previewLevel { previewLevel = level }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(markerLabel(for: point))
-                    .accessibilityHint("Opens location details")
                 }
-            }
+                .overlay {
+                    if let filteredPoints {
+                        AtlasPreviewLayer(points: filteredPoints, model: model, proxy: proxy, camera: previewCamera,
+                                          level: currentLevel, displayedImages: $displayedImages,
+                                          selected: selectedPoint, select: { panel = .spot($0) })
+                    }
+                }
+                .simultaneousGesture(SpatialTapGesture().onEnded { tap in
+                    if let point = tappedSpot(at: tap.location, proxy: proxy) { panel = .spot(point) }
+                }, isEnabled: model.filter.workID != nil)
         }
-        .mapStyle(preferredMapStyle.mapStyle)
-        .mapControls {
-            MapCompass()
-        }
-        .onMapCameraChange(frequency: .onEnd) { context in
-            viewport = AtlasViewport(rect: context.rect, cameraDistance: context.camera.distance)
-        }
+        .coordinateSpace(name: "AtlasMap")
         .ignoresSafeArea(edges: .top)
-        .overlay(alignment: .topLeading) { WorkSearch(model: model).padding() }
+        .overlay(alignment: .topLeading) {
+            WorkSearch(model: model, onSelectWork: selectWork).padding()
+        }
         .overlay(alignment: .bottom) { status.padding() }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { Task { await model.start() } }
+        }
+        .onChange(of: model.filter.workID) { _, _ in
+            previewLevel = nil
         }
         .onChange(of: requestedWorkID, initial: true) { _, workID in
             guard let workID else { return }
             requestedWorkID = nil
             focusedPoint = nil
             model.filter.workID = workID
-            if let work = model.index?.worksByID[workID] {
-                frame(work.points)
-            }
+            if let work = model.index?.worksByID[workID] { frame(work.points) }
         }
         .onChange(of: model.index?.revision) { _, _ in
             guard let workID = model.filter.workID,
@@ -118,8 +122,65 @@ struct AtlasMapView: View {
         }
     }
 
-    private var markerRequest: MarkerRequest {
-        MarkerRequest(revision: model.index?.revision, viewport: viewport, filter: model.filter, focused: focusedPoint)
+    private var atlasMap: some View {
+        Map(position: $position, scope: mapScope) {
+            ForEach(model.filter.workID == nil ? visiblePoints : []) { point in
+                Annotation("", coordinate: location(of: point), anchor: .center) {
+                    Button {
+                        panel = .spot(point)
+                    } label: {
+                        workMarker(for: point)
+                            .frame(width: 32, height: 32)
+                            .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 7))
+                            .clipShape(RoundedRectangle(cornerRadius: 7))
+                            .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(.white, lineWidth: 1.5))
+                            .shadow(color: .black.opacity(0.25), radius: 3, y: 2)
+                            .frame(width: 44, height: 44)
+                            .contentShape(.interaction, RoundedRectangle(cornerRadius: 10))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(markerLabel(for: point))
+                    .accessibilityHint("Opens location details")
+                }
+            }
+        }
+        .mapStyle(preferredMapStyle.mapStyle)
+        .mapControls {
+            MapCompass()
+        }
+    }
+
+    private var currentLevel: AtlasViewport.PreviewLevel {
+        previewLevel ?? .level(distance: viewport.cameraDistance, previous: nil)
+    }
+
+    private func tappedSpot(at tap: CGPoint, proxy: MapProxy) -> AtlasPoint? {
+        guard let filteredPoints else { return nil }
+        // Prefer a direct hit in drawing order, then the nearest small target.
+        var nearest: AtlasPoint?
+        var bestDistance: CGFloat = 22
+        for point in filteredPoints.reversed() {
+            guard let anchor = AtlasPreviewLayer.anchor(point, proxy: proxy) else { continue }
+            let level = displayedImages.contains(point.id) ? currentLevel : .regional
+            let frame = level.frame(at: anchor)
+            if frame.contains(tap) { return point }
+            let distance = hypot(tap.x - frame.midX, tap.y - frame.midY)
+            if distance < bestDistance {
+                nearest = point
+                bestDistance = distance
+            }
+        }
+        return nearest
+    }
+
+    private var filteredPoints: [AtlasPoint]? {
+        guard let id = model.filter.workID, let work = model.index?.worksByID[id] else { return nil }
+        return viewport.markers(in: [work], filter: model.filter, focused: nil)
+    }
+
+    private var markerRequest: MarkerRequest? {
+        guard model.filter.workID == nil else { return nil }
+        return MarkerRequest(revision: model.index?.revision, viewport: viewport, focused: focusedPoint)
     }
 
     @ViewBuilder
@@ -140,6 +201,10 @@ struct AtlasMapView: View {
             #else
             statusLabel(Text("No coordinate catalogue is cached on this device."))
             #endif
+        } else if let workID = model.filter.workID {
+            if model.index?.worksByID[workID]?.points.isEmpty != false {
+                statusLabel(Text("No spots are available for this work."))
+            }
         } else if visiblePoints.isEmpty {
             statusLabel(Text(spotDisplay == .hidden
                 ? "Zoom in to show pilgrimage locations."
@@ -155,13 +220,12 @@ struct AtlasMapView: View {
             .allowsHitTesting(false)
     }
 
-    private func updateMarkers(for request: MarkerRequest) async {
-        var display = request.viewport.spotDisplay(previous: spotDisplay)
-        // An explicit work filter is a deliberate focus; keep a sampled layer visible even when
-        // fitting a work whose places span more than the usual regional threshold.
-        if display == .hidden, request.filter.workID != nil {
-            display = .lowDensity
+    private func updateMarkers(for request: MarkerRequest?) async {
+        guard let request else {
+            visiblePoints = []
+            return
         }
+        let display = request.viewport.spotDisplay(previous: spotDisplay)
         spotDisplay = display
         guard display != .hidden else {
             visiblePoints = []
@@ -169,7 +233,7 @@ struct AtlasMapView: View {
         }
         let points = await model.store.markers(
             in: request.viewport,
-            filter: request.filter,
+            filter: AtlasFilter(),
             focused: request.focused,
             display: display
         )
@@ -178,7 +242,8 @@ struct AtlasMapView: View {
     }
 
     private var visibleWorkIDs: Set<Int> {
-        Set(visiblePoints.map { $0.id.bangumiID })
+        guard model.filter.workID == nil else { return [] }
+        return Set(visiblePoints.map { $0.id.bangumiID })
     }
 
     private func loadWorkImages(for ids: Set<Int>) async {
@@ -220,13 +285,27 @@ struct AtlasMapView: View {
     }
 
     private func frame(_ points: [AtlasPoint]) {
-        if points.count == 1, let point = points.first {
-            focus(on: point)
-        } else if let region = PlaceMapLayout.region(for: points.map({
+        let coordinates = points.map {
             PlaceMapLayout.Coordinate(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude)
-        })) {
-            position = .region(region)
         }
+        guard let region = PlaceMapLayout.region(for: coordinates) else { return }
+        if points.filter({ $0.coordinate.isValid }).count == 1,
+           let point = points.first(where: { $0.coordinate.isValid }) {
+            focusedPoint = nil
+            withAnimation(.easeInOut(duration: 0.6)) {
+                position = .camera(MapCamera(centerCoordinate: location(of: point), distance: 7_000))
+            }
+        } else {
+            focusedPoint = nil
+            withAnimation(.easeInOut(duration: 0.6)) {
+                position = .region(region)
+            }
+        }
+    }
+
+    private func selectWork(_ work: AtlasWork) {
+        focusedPoint = nil
+        frame(work.points)
     }
 
     private func focus(on point: AtlasPoint) {
@@ -245,5 +324,133 @@ struct AtlasMapView: View {
         ))
         return AtlasViewport(rect: MKMapRect(x: northwest.x, y: northwest.y, width: southeast.x - northwest.x,
                                             height: southeast.y - northwest.y), cameraDistance: .infinity)
+    }
+}
+
+private extension AtlasViewport.PreviewLevel {
+    var size: CGSize {
+        switch self {
+        case .regional: CGSize(width: 10, height: 10)
+        case .city: CGSize(width: 40, height: 30)
+        case .street: CGSize(width: 64, height: 48)
+        }
+    }
+
+    var pointerHeight: CGFloat { self == .regional ? 0 : 4 }
+
+    func frame(at anchor: CGPoint) -> CGRect {
+        let height = size.height + pointerHeight
+        return CGRect(x: anchor.x - size.width / 2,
+                      y: anchor.y - (self == .regional ? height / 2 : height),
+                      width: size.width, height: height)
+    }
+}
+
+// Project each spot independently. MapKit's annotation collision rules never
+// participate, and the map underneath continues to own pan and zoom gestures.
+private struct AtlasPreviewLayer: View {
+    let points: [AtlasPoint]
+    let model: AtlasViewModel
+    let proxy: MapProxy
+    // Camera changes invalidate the projection, including pitch and rotation.
+    let camera: MapCamera?
+    let level: AtlasViewport.PreviewLevel
+    @Binding var displayedImages: Set<AnitabiSourceKey>
+    let selected: AnitabiSourceKey?
+    let select: (AtlasPoint) -> Void
+
+    static func anchor(_ point: AtlasPoint, proxy: MapProxy) -> CGPoint? {
+        guard point.coordinate.isValid else { return nil }
+        let coordinate = CLLocationCoordinate2D(latitude: point.coordinate.latitude,
+                                              longitude: point.coordinate.longitude)
+        return proxy.convert(coordinate, to: .named("AtlasMap"))
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            let bounds = CGRect(origin: .zero, size: geometry.size)
+            ForEach(points) { point in
+                if let anchor = Self.anchor(point, proxy: proxy),
+                   level.frame(at: anchor).union(AtlasViewport.PreviewLevel.regional.frame(at: anchor)).intersects(bounds) {
+                    AtlasSpotPreview(point: point, model: model, level: level, selected: selected == point.id,
+                                     displayedImages: $displayedImages)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Pilgrimage location, \(point.coordinate.atlasLabel)")
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAction { select(point) }
+                        .position(anchor)
+                        .zIndex(selected == point.id ? 1 : 0)
+                }
+            }
+        }
+        .clipped()
+        .allowsHitTesting(false)
+    }
+}
+
+private struct AtlasSpotPreview: View {
+    let point: AtlasPoint
+    let model: AtlasViewModel
+    let level: AtlasViewport.PreviewLevel
+    let selected: Bool
+    @Binding var displayedImages: Set<AnitabiSourceKey>
+    @State private var image: CGImage?
+    @State private var loadedRevision: Int?
+
+    var body: some View {
+        ZStack {
+            if level != .regional, let image {
+                thumbnail(image)
+                    .offset(y: level.frame(at: .zero).midY)
+            } else {
+                Circle()
+                    .fill(selected ? Color(uiColor: .systemBackground) : Color.accentColor)
+                    .overlay(Circle().strokeBorder(border, lineWidth: selected ? 2 : 1))
+                    .frame(width: 10, height: 10)
+            }
+        }
+        .onChange(of: image != nil, initial: true) { _, loaded in
+            if loaded { displayedImages.insert(point.id) }
+            else if displayedImages.contains(point.id) { displayedImages.remove(point.id) }
+        }
+        .onDisappear {
+            if image != nil { displayedImages.remove(point.id) }
+        }
+        .task(id: level == .regional ? nil : model.detailRevision) {
+            let revision = model.detailRevision
+            guard level != .regional, loadedRevision != revision else { return }
+            do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
+            let record = try? await model.store.detail(for: point.id)
+            guard !Task.isCancelled else { return }
+            let result = await model.spotThumbnail(for: point.id, record: record)
+            guard !Task.isCancelled else { return }
+            image = result
+            if result != nil { loadedRevision = revision }
+        }
+    }
+
+    private var border: Color {
+        selected ? .accentColor : Color(uiColor: .systemBackground)
+    }
+
+    private func thumbnail(_ image: CGImage) -> some View {
+        let shape = RoundedRectangle(cornerRadius: level == .city ? 4 : 6)
+        let height = level.pointerHeight
+        return VStack(spacing: 0) {
+            Image(decorative: image, scale: 1)
+                .resizable()
+                .scaledToFill()
+                .frame(width: level.size.width, height: level.size.height)
+                .clipShape(shape)
+                .overlay(shape.strokeBorder(border, lineWidth: selected ? 2 : 1))
+            Path { path in
+                path.move(to: .zero)
+                path.addLine(to: CGPoint(x: 2 * height, y: 0))
+                path.addLine(to: CGPoint(x: height, y: height))
+                path.closeSubpath()
+            }
+            .fill(border)
+            .frame(width: 2 * height, height: height)
+        }
     }
 }
