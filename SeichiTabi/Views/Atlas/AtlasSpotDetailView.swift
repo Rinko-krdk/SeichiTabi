@@ -36,7 +36,7 @@ struct AtlasSpotDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 20) {
                 hero
 
                 VStack(alignment: .leading, spacing: 12) {
@@ -48,7 +48,6 @@ struct AtlasSpotDetailView: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    weather
                     actions.padding(.top, 4)
                 }
 
@@ -73,7 +72,6 @@ struct AtlasSpotDetailView: View {
                     .buttonStyle(.bordered)
                 }
 
-                nearby
                 metadata
             }
             .padding(.horizontal, 20)
@@ -176,26 +174,6 @@ struct AtlasSpotDetailView: View {
         .padding()
     }
 
-    private var weather: some View {
-        HStack(spacing: 8) {
-            switch place.weather {
-            case .loading:
-                ProgressView().controlSize(.small)
-                Text("Loading weather")
-            case .unavailable:
-                Image(systemName: "cloud")
-                Text("Weather unavailable")
-            case .available(let symbol, let temperature, let description):
-                Image(systemName: symbol)
-                Text(temperature).fontWeight(.medium)
-                Text(description)
-            }
-        }
-        .font(.subheadline)
-        .foregroundStyle(.secondary)
-        .accessibilityElement(children: .combine)
-    }
-
     private var actions: some View {
         let layout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
@@ -254,53 +232,6 @@ struct AtlasSpotDetailView: View {
         }
         .font(.caption)
         .foregroundStyle(.secondary)
-    }
-
-    private var nearby: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Nearby in This Work").font(.headline)
-            VStack(spacing: 0) {
-                if place.nearby.isEmpty {
-                    Text("No other locations from this work within 5 km.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(16)
-                }
-                ForEach(place.nearby) { location in
-                    NavigationLink {
-                        AtlasSpotDetailView(point: location.point, model: model, showOnMap: showOnMap)
-                    } label: {
-                        HStack(spacing: 12) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(place.nearbyNames[location.id] ?? String(localized: "Nearby Location"))
-                                    .foregroundStyle(.primary)
-                                Text(location.point.coordinate.atlasLabel)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer(minLength: 0)
-                            Text(DistanceText.format(location.distance))
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                            Image(systemName: "chevron.right")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.tertiary)
-                        }
-                        .padding(16)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    if location.id != place.nearby.last?.id { Divider().padding(.leading, 16) }
-                }
-            }
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
-            if !place.nearby.isEmpty {
-                Text("Straight-line distance from this location.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
     }
 
     private var metadata: some View {

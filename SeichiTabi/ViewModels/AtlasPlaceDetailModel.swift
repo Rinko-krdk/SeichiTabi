@@ -9,12 +9,6 @@ final class AtlasPlaceDetailModel {
         case loading, available(UIImage), unavailable, failed
     }
 
-    enum WeatherState {
-        case loading
-        case unavailable
-        case available(symbol: String, temperature: String, description: String)
-    }
-
     private(set) var imageState = ImageState.loading
     private(set) var detail: AtlasSpotDetail?
     private(set) var publicTitle: String?
@@ -25,9 +19,6 @@ final class AtlasPlaceDetailModel {
     private(set) var sourceURL: URL?
     private(set) var contributor: String?
     private(set) var detailError: String?
-    private(set) var nearby: [AtlasNearbyLocation] = []
-    private(set) var nearbyNames: [AnitabiSourceKey: String] = [:]
-    let weather = WeatherState.unavailable
     private var hasLoadedImage = false
     private var attemptedImageReference: String?
 
@@ -42,17 +33,6 @@ final class AtlasPlaceDetailModel {
         catch { detailError = error.localizedDescription }
         guard !Task.isCancelled else { return }
         workIcon = await atlas.media.icons(for: [point.id.bangumiID])[point.id.bangumiID]
-        if let work = atlas.index?.worksByID[point.id.bangumiID] {
-            nearby = AtlasNearbyLocation.nearest(to: point, in: work)
-        }
-        var names: [AnitabiSourceKey: String] = [:]
-        for location in nearby {
-            guard !Task.isCancelled else { return }
-            if let row = try? await atlas.store.detail(for: location.id) {
-                names[location.id] = row.name ?? row.localizedName
-            }
-        }
-        if !Task.isCancelled { nearbyNames = names }
         guard !Task.isCancelled else { return }
         if !hasLoadedImage || (detail?.imageReference != nil
             && detail?.imageReference != attemptedImageReference) {
