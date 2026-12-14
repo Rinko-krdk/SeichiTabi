@@ -27,7 +27,7 @@ The new app opens a new store and leaves the old store untouched. Before first u
 
 Atlas reads cached coordinates first across build configurations; a personal Debug sample can seed the cache. Release still excludes the sample and static downloader. Debug can display Bangumi covers and refresh coordinates through authorized cache-first downloads. Live endpoint and screenshot checks remain pending permission confirmation. The prototype provides local work search, viewport marker limits and source-attributed place details. Incomplete curated Series filtering was removed. iPhone interaction and performance checks remain developer-run. [Prototype acceptance](../changes/map-first-atlas.md)
 
-Atlas hides markers at country scale, samples at regional scale and restores normal density as the camera zooms in. The MapScale is placed inside the safe area. The place card keeps its 16:9 hero, Apple Maps navigation, Favorite, Add to Guide and Mark as Visited actions. Saved places link to personal details. iPhone presentation and action acceptance remain pending. [Place card checks](../changes/atlas-place-card.md)
+Atlas hides markers at country scale, samples at regional scale and restores normal density as the camera zooms in. The MapScale is placed inside the safe area. The place card keeps its 16:9 hero, Apple Maps navigation, Favorite, Add to Guide and Check In actions. Saved places link to personal details. Check In uses foreground location within 100 m and a same-day write guard; GPS, permission and existing-store behavior await iPhone acceptance. [Check-in acceptance](../changes/location-verified-check-in.md) · [Place card checks](../changes/atlas-place-card.md)
 
 ## Remaining work
 

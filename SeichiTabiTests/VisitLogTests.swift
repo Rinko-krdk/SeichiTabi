@@ -16,6 +16,13 @@ struct VisitLogTests {
         )
     }
 
+    private func historicalVisit(to place: SavedPlace, date: Date, in context: ModelContext) throws {
+        let visit = VisitLog(date: date, place: place)
+        context.insert(visit)
+        place.visitLogs.append(visit)
+        try context.save()
+    }
+
     @Test func visitsPersistAcrossReopenAndSupportBackdatedDates() throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -27,8 +34,8 @@ struct VisitLogTests {
             let context = ModelContext(container)
             let place = try place(in: context)
             identifier = place.id
-            try SavedPlaceService().addVisit(to: place, date: Date(timeIntervalSince1970: 1_700_000_000), in: context)
-            try SavedPlaceService().addVisit(to: place, date: Date(timeIntervalSince1970: 1_800_000_000), in: context)
+            try historicalVisit(to: place, date: Date(timeIntervalSince1970: 1_700_000_000), in: context)
+            try historicalVisit(to: place, date: Date(timeIntervalSince1970: 1_800_000_000), in: context)
         }
 
         let reopened = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url))
@@ -50,7 +57,7 @@ struct VisitLogTests {
         let container = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let context = ModelContext(container)
         let place = try place(in: context)
-        try SavedPlaceService().addVisit(to: place, date: .now, in: context)
+        try historicalVisit(to: place, date: .now, in: context)
         let log = try #require(place.visitLogs.first)
         let failing = SavedPlaceService(persist: { _ in throw Failure.simulated })
         #expect(throws: Failure.self) { try failing.deleteVisit(log, in: context) }

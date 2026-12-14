@@ -15,7 +15,7 @@ Four SwiftData models:
 - `Guide`: UUID, name, optional note, creation date and `GuidePlace` entries.
 - `GuidePlace`: UUID, position, added date, nonoptional `Guide` and `SavedPlace` references.
 - `SavedPlace`: UUID, name, address, coordinates, optional note, creation date, favorite flag, one local photo, remote image URL, Anitabi source fields and snapshot labels.
-- `VisitLog`: UUID, visit date and a nonoptional `SavedPlace` reference.
+- `VisitLog`: UUID, visit timestamp, optional local-day identifier for verified check-ins and a nonoptional `SavedPlace` reference. Older visits have no day identifier.
 
 Relationships and delete rules:
 
@@ -53,15 +53,15 @@ Deleting a saved place runs in a separate ModelContext, cascades its visits and 
 
 Atlas and Anime use `AtlasCatalogueStore`, `AnitabiAtlasClient`, `AtlasLocalMedia`, `AtlasWorkCovers` and the optional Debug public-screenshot fallback. Atlas reads cached coordinates first in every configuration. A bundled Debug sample can seed or repair that shared cache; Release does not bundle the sample or enable static downloads. Detail shards and screenshots stay outside SwiftData. Network work covers are decoded to 128 px thumbnails, held in an in-memory `NSCache`, and persisted as JPEGs under `Caches/AtlasCovers` keyed by work ID so covers survive relaunch without re-downloading.
 
-The Atlas place card's Favorite action calls `SavedPlaceService.toggleFavorite`; Add to Guide ensures the same `SavedPlace` and creates a `GuidePlace`; Mark as Visited creates a `VisitLog` for today. A place already saved is reused rather than duplicated; a failed identity fetch aborts creation. Available image/source metadata fills existing snapshot fields without replacing personal edits. The card links to `PlaceDetailView` for personal photos, notes and editing. The Favorite state is read from `SavedPlace`, not UserDefaults. Atlas Browse Favorites Only queries favorite saved places.
+The Atlas place card's Favorite action calls `SavedPlaceService.toggleFavorite`; Add to Guide ensures the same `SavedPlace` and creates a `GuidePlace`; Check In opens the shared foreground location flow. A place already saved is reused rather than duplicated; a failed identity fetch aborts creation. Available image/source metadata fills existing snapshot fields without replacing personal edits. The card links to `PlaceDetailView` for personal photos and editing. The Favorite state is read from `SavedPlace`, not UserDefaults. Atlas Browse Favorites Only queries favorite saved places.
 
 ### Visits
 
-`VisitLogsSection` in place detail allows adding a dated visit, including a past date, and deleting individual visits. `SavedPlaceService.addVisit` and `deleteVisit` explicitly save and restore the attempted relationship on failure. Multiple visits are allowed. There is no independent visited toggle.
+`CheckInLocationService` requests one foreground CoreLocation fix with When In Use permission. `VisitCheckInPolicy` validates the fix's coordinate, age, horizontal accuracy and distance against the centralized 100 m radius. `SavedPlaceService.checkIn` repeats validation and checks for a same-day visit in the write context before saving the actual time and local-day identifier; it rolls back a failed insert. The Place Detail section and Atlas sheet call this same path. `VisitLogsSection` keeps a separate history and deletion action. `isVisited` remains derived from all historical visits. No background tracking or independent visited toggle is used.
 
 ### Backup
 
-`BackupService` exports guides, ordered guide entries, saved places (including notes, favorites, photos and source snapshots) and visits. The archive is validated before export and restore: unique IDs, unique Atlas keys, finite dates/coordinates and valid references. Restore uses a separate non-autosaving context and rollback on failure. Existing guide IDs are skipped; places and visits are merged by ID or Atlas key.
+`BackupService` exports guides, ordered guide entries, saved places (including notes, favorites, photos and source snapshots) and visits, including optional local-day identifiers. Existing version 1 archives without the identifier still decode. The archive is validated before export and restore: unique IDs, unique Atlas keys, finite dates/coordinates and valid references. Restore uses a separate non-autosaving context and rollback on failure. Existing guide IDs are skipped; places and visits are merged by ID or Atlas key.
 
 ## Maps and settings
 

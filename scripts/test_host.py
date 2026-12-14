@@ -27,6 +27,7 @@ def main():
         "Models/VisitLog.swift", "Models/AnitabiSourceKey.swift",
         "Services/AppStore.swift", "Services/AtlasFavoritesImporter.swift",
         "Services/SavedPlaceService.swift", "Services/GuideService.swift", "Services/BackupService.swift",
+        "Services/VisitCheckInPolicy.swift",
         "Services/FieldUpdate.swift", "Services/SpotPhotoEncoding.swift", "Services/AppleMapsLinkService.swift",
         "Utilities/PlaceMapLayout.swift", "Utilities/SpotCoordinate.swift",
         "Utilities/EditorAutosave.swift", "Utilities/AppProject.swift",
@@ -37,7 +38,7 @@ def main():
         "Services/AnitabiAPIService.swift", "Utilities/AtlasNearbyLocation.swift", "Utilities/AtlasPlaceActions.swift",
     ]
     tests = [
-        "SavedPlaceTests.swift", "GuideTests.swift", "VisitLogTests.swift", "BackupTests.swift",
+        "SavedPlaceTests.swift", "GuideTests.swift", "VisitLogTests.swift", "VisitCheckInTests.swift", "BackupTests.swift",
         "AtlasFavoritesImportTests.swift", "AtlasCatalogueTests.swift", "AtlasPlaceCardTests.swift",
         "AppleMapsLinkTests.swift", "CoordinateImportTests.swift", "EditorAutosaveTests.swift",
         "PlaceMapLayoutTests.swift", "SpotPhotoTests.swift", "AnitabiDetailsTests.swift",

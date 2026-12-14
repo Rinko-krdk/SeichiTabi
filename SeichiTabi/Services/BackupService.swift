@@ -48,6 +48,14 @@ struct SeichiTabiBackup: Codable {
         var id: UUID
         var date: Date
         var placeID: UUID
+        var localDayID: String?
+
+        init(id: UUID, date: Date, placeID: UUID, localDayID: String? = nil) {
+            self.id = id
+            self.date = date
+            self.placeID = placeID
+            self.localDayID = localDayID
+        }
     }
 
     var placeCount: Int { places.count }
@@ -117,7 +125,8 @@ struct BackupService {
                 )
             },
             visits: visits.map { visit in
-                .init(id: visit.id, date: visit.date, placeID: visit.place.id)
+                .init(id: visit.id, date: visit.date, placeID: visit.place.id,
+                      localDayID: visit.localDayID)
             }
         )
         try validate(backup)
@@ -197,7 +206,7 @@ struct BackupService {
                 if existing.place.id != place.id { throw BackupError.conflictingVisit }
                 continue
             }
-            let visit = VisitLog(date: record.date, place: place)
+            let visit = VisitLog(date: record.date, place: place, localDayID: record.localDayID)
             visit.id = record.id
             context.insert(visit)
             if !place.visitLogs.contains(where: { $0 === visit }) { place.visitLogs.append(visit) }
@@ -257,7 +266,8 @@ struct BackupService {
         for visit in backup.visits {
             guard visitIDs.insert(visit.id).inserted,
                   placeIDs.contains(visit.placeID),
-                  visit.date.timeIntervalSinceReferenceDate.isFinite else {
+                  visit.date.timeIntervalSinceReferenceDate.isFinite,
+                  visit.localDayID.map(VisitCheckInPolicy.isValidDayID) ?? true else {
                 throw BackupError.invalidContents
             }
         }

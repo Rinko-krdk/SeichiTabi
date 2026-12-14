@@ -24,7 +24,7 @@ Map settings select Standard/Satellite and whether visited places appear on mult
 
 ## Visits and data migration
 
-Open a place and add a visit date, including a past date. A place is visited exactly when it has at least one visit record; deleting the last visit returns it to not visited. Multiple visits are kept newest first and can be deleted individually.
+Open a place or an Atlas spot and choose Check In. The app requests one foreground location and accepts a check-in only within 100 m with a recent, accurate position. The time is recorded automatically; the same place accepts at most one new check-in per local calendar day. Visit History remains available, and the Visited badge means any historical visit. Existing visits are retained and can be deleted individually. [Check-in behavior and iPhone acceptance](changes/location-verified-check-in.md)
 
 The library uses a new SwiftData store. The previous store is left untouched. The app makes a verified snapshot under `LegacyStoreBackup/snapshot-…` before opening the new library, and retries with a fresh snapshot after an interrupted copy. Existing guide/place/photo/visit data is not migrated automatically. Atlas favorites are imported once from UserDefaults and remain idempotent. Keep the old store and an exported backup until the new library has been checked.
 

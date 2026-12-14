@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 import SwiftData
 import Testing
@@ -29,8 +30,11 @@ struct BackupTests {
                        note: "", isFavorite: false, photoData: nil),
             in: context
         )
-        try service.addVisit(to: shared, date: Date(timeIntervalSince1970: 1_700_000_000), in: context)
-        try service.addVisit(to: shared, date: Date(timeIntervalSince1970: 1_800_000_000), in: context)
+        for date in [Date(timeIntervalSince1970: 1_700_000_000), Date(timeIntervalSince1970: 1_800_000_000)] {
+            let visit = VisitLog(date: date, place: shared)
+            context.insert(visit)
+            shared.visitLogs.append(visit)
+        }
 
         let guideA = try GuideService().create(name: "A", note: "First", in: context)
         let guideB = try GuideService().create(name: "B", in: context)
@@ -77,6 +81,30 @@ struct BackupTests {
         #expect(shared.guideEntries.count == 2)
         let guideA = try #require(try reader.fetch(FetchDescriptor<Guide>()).first { $0.id == original.guideA.id })
         #expect(guideA.orderedPlaces.map(\.name) == ["Station", "Cafe"])
+    }
+
+    @Test func verifiedCheckInDaySurvivesBackupRestore() throws {
+        let source = try memoryStore()
+        let context = ModelContext(source)
+        let place = try SavedPlaceService().create(
+            PlaceDraft(name: "Spot", address: "", coordinate: .init(latitude: 35, longitude: 139),
+                       note: "", isFavorite: false, photoData: nil), in: context
+        )
+        let now = try #require(ISO8601DateFormatter().date(from: "2026-12-14T14:30:00Z"))
+        let location = CLLocation(coordinate: CLLocationCoordinate2D(latitude: 35, longitude: 139),
+                                  altitude: 0, horizontalAccuracy: 5, verticalAccuracy: 5,
+                                  timestamp: now)
+        let tokyo = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        try SavedPlaceService().checkIn(to: place, location: location, at: now, timeZone: tokyo, in: context)
+
+        let backup = try BackupService().decode(BackupService().export(from: context))
+        #expect(backup.visits.first?.localDayID == "2026-12-14")
+        let target = try memoryStore()
+        _ = try BackupService().restore(backup, into: target)
+        let reader = ModelContext(target)
+        let restored = try #require(try reader.fetch(FetchDescriptor<VisitLog>()).first)
+        #expect(restored.localDayID == "2026-12-14")
+        #expect(restored.date == now)
     }
 
     @Test func invalidArchivesAreRejectedWithoutMutation() throws {

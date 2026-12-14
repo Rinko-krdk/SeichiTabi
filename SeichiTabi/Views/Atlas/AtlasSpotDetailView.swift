@@ -14,13 +14,13 @@ struct AtlasSpotDetailView: View {
     @State private var actionError: String?
     @State private var showsMetadata = false
     @State private var showAddToGuide = false
+    @State private var showCheckIn = false
 
     private var savedPlace: SavedPlace? {
         savedPlaces.first { $0.atlasKey == point.id }
     }
 
     private var isFavorite: Bool { savedPlace?.isFavorite ?? false }
-    private var isVisited: Bool { savedPlace?.isVisited ?? false }
 
     private var title: String {
         (savedPlace?.name == String(localized: "Pilgrimage Location") ? nil : savedPlace?.name)
@@ -106,6 +106,29 @@ struct AtlasSpotDetailView: View {
         }
         .sheet(isPresented: $showAddToGuide) {
             AddToGuideView(point: point, title: title, workTitle: workTitle, snapshot: place.snapshot)
+        }
+        .sheet(isPresented: $showCheckIn) {
+            NavigationStack {
+                List {
+                    Section("Check In") {
+                        VisitCheckInControl(coordinate: point.coordinate,
+                                            visits: savedPlace?.visitLogs ?? []) { location, now in
+                            _ = try SavedPlaceService().checkIn(
+                                for: point, title: title, workTitle: workTitle,
+                                snapshot: place.snapshot, location: location, at: now,
+                                in: modelContext
+                            )
+                        }
+                    }
+                }
+                .navigationTitle("Check In")
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { showCheckIn = false }
+                    }
+                }
+            }
+            .presentationDetents([.medium])
         }
     }
 
@@ -202,8 +225,7 @@ struct AtlasSpotDetailView: View {
 
             Menu {
                 Button("Add to Guide", systemImage: "text.badge.plus") { showAddToGuide = true }
-                Button("Mark as Visited", systemImage: "checkmark.circle") { markVisited() }
-                    .disabled(isVisited)
+                Button("Check In", systemImage: "location.circle") { showCheckIn = true }
             } label: {
                 Label("More", systemImage: "ellipsis.circle")
                     .labelStyle(.iconOnly)
@@ -214,17 +236,6 @@ struct AtlasSpotDetailView: View {
         }
         .controlSize(.large)
         .buttonBorderShape(.roundedRectangle(radius: 14))
-    }
-
-    private func markVisited() {
-        do {
-            _ = try SavedPlaceService().markVisited(
-                for: point, title: title, workTitle: workTitle,
-                snapshot: place.snapshot, in: modelContext
-            )
-        } catch {
-            actionError = String(localized: "This visit could not be saved. Please try again.")
-        }
     }
 
     private var imageAttribution: some View {

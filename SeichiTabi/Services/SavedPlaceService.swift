@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 import SwiftData
 
@@ -119,12 +120,17 @@ struct SavedPlaceService {
     }
 
     @discardableResult
-    func markVisited(for point: AtlasPoint, title: String, workTitle: String?,
-                     snapshot: AtlasPlaceSnapshot = .init(), date: Date = .now,
-                     in context: ModelContext) throws -> SavedPlace {
+    func checkIn(for point: AtlasPoint, title: String, workTitle: String?,
+                 snapshot: AtlasPlaceSnapshot = .init(), location: CLLocation,
+                 at now: Date = .now, timeZone: TimeZone = .current,
+                 in context: ModelContext) throws -> SavedPlace {
+        let existing = try place(for: point.id, in: context)
+        let coordinate = existing.map { SpotCoordinate(latitude: $0.latitude, longitude: $0.longitude) }
+            ?? point.coordinate
+        _ = try VisitCheckInPolicy.validate(to: coordinate, from: location, at: now)
         let place = try savedPlace(for: point, title: title, workTitle: workTitle,
                                    snapshot: snapshot, in: context)
-        try addVisit(to: place, date: date, in: context)
+        _ = try checkIn(to: place, location: location, at: now, timeZone: timeZone, in: context)
         return place
     }
 
@@ -197,10 +203,23 @@ struct SavedPlaceService {
         }
     }
 
-    func addVisit(to place: SavedPlace, date: Date, in context: ModelContext) throws {
+    @discardableResult
+    func checkIn(to place: SavedPlace, location: CLLocation, at now: Date = .now,
+                 timeZone: TimeZone = .current, in context: ModelContext) throws -> VisitLog {
         guard place.modelContext === context, !place.isDeleted,
-              date.timeIntervalSinceReferenceDate.isFinite else { throw SavedPlaceError.unavailable }
-        let log = VisitLog(date: date, place: place)
+              now.timeIntervalSinceReferenceDate.isFinite else { throw SavedPlaceError.unavailable }
+        _ = try VisitCheckInPolicy.validate(
+            to: SpotCoordinate(latitude: place.latitude, longitude: place.longitude),
+            from: location, at: now
+        )
+        // Fetch in the write layer as well as reading the observed relationship: a stale UI
+        // or two quick taps must not create two records for the same local date.
+        let stored = try context.fetch(FetchDescriptor<VisitLog>()).filter { $0.place.id == place.id }
+        guard !VisitCheckInPolicy.visitedToday(stored + place.visitLogs, at: now, timeZone: timeZone) else {
+            throw VisitCheckInError.visitedToday
+        }
+        let log = VisitLog(date: now, place: place,
+                           localDayID: VisitCheckInPolicy.localDayID(for: now, timeZone: timeZone))
         context.insert(log)
         if !place.visitLogs.contains(where: { $0 === log }) { place.visitLogs.append(log) }
         do {
@@ -210,6 +229,7 @@ struct SavedPlaceService {
             context.delete(log)
             throw error
         }
+        return log
     }
 
     func deleteVisit(_ log: VisitLog, in context: ModelContext) throws {

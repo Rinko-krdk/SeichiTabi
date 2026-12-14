@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 import SwiftData
 import Testing
@@ -15,6 +16,13 @@ struct SavedPlaceTests {
     private func point(_ pointID: String = "p1", work: Int = 22759) throws -> AtlasPoint {
         AtlasPoint(id: try #require(AnitabiSourceKey(bangumiID: work, pointID: pointID)),
                    coordinate: SpotCoordinate(latitude: 35.7, longitude: 139.7), priority: 1)
+    }
+
+    private func historicalVisit(to place: SavedPlace, date: Date, in context: ModelContext) throws {
+        let visit = VisitLog(date: date, place: place)
+        context.insert(visit)
+        place.visitLogs.append(visit)
+        try context.save()
     }
 
     @Test func sameAtlasPointIsReusedAcrossGuidesAndFavorites() throws {
@@ -37,7 +45,7 @@ struct SavedPlaceTests {
 
         try service.toggleFavorite(for: point, title: "Station", workTitle: "Work", in: context)
         #expect(first.isFavorite)
-        try service.addVisit(to: first, date: .now, in: context)
+        try historicalVisit(to: first, date: .now, in: context)
 
         try GuideService().delete(guideA, in: context)
         let check = ModelContext(container)
@@ -94,7 +102,7 @@ struct SavedPlaceTests {
         )
         let guide = try GuideService().create(name: "Guide", in: context)
         try GuideService().add(place, to: guide, in: context)
-        try service.addVisit(to: place, date: .now, in: context)
+        try historicalVisit(to: place, date: .now, in: context)
         let entry = try #require(guide.entries.first)
 
         try GuideService().remove(entry, in: context)
@@ -117,7 +125,7 @@ struct SavedPlaceTests {
             in: context
         )
         let firstDate = Date(timeIntervalSince1970: 1_700_000_000)
-        try service.addVisit(to: place, date: firstDate, in: context)
+        try historicalVisit(to: place, date: firstDate, in: context)
         #expect(place.isVisited && place.visitLogs.count == 1)
 
         let log = try #require(place.visitLogs.first)
@@ -134,7 +142,12 @@ struct SavedPlaceTests {
             in: context
         )
         let failing = SavedPlaceService(persist: { _ in throw Failure.simulated })
-        #expect(throws: Failure.self) { try failing.addVisit(to: place, date: .now, in: context) }
+        let location = CLLocation(coordinate: CLLocationCoordinate2D(latitude: 35, longitude: 139),
+                                  altitude: 0, horizontalAccuracy: 5, verticalAccuracy: 5,
+                                  timestamp: .now)
+        #expect(throws: Failure.self) {
+            try failing.checkIn(to: place, location: location, in: context)
+        }
         #expect(!place.isVisited && place.visitLogs.isEmpty)
     }
 
@@ -151,7 +164,7 @@ struct SavedPlaceTests {
         let guideB = try GuideService().create(name: "B", in: context)
         try GuideService().add(place, to: guideA, in: context)
         try GuideService().add(place, to: guideB, in: context)
-        try service.addVisit(to: place, date: .now, in: context)
+        try historicalVisit(to: place, date: .now, in: context)
 
         try service.delete(place, in: context)
 

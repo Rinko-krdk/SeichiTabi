@@ -14,7 +14,7 @@
 - Atlas 目录保持外部缓存，不将全量目录写入 SwiftData。SavedPlace 只保存名称、坐标、作品标题、来源和远程图片 URL 等必要快照。
 - Atlas 收藏从旧 UserDefaults 一次性导入，之后统一由 `SavedPlace.isFavorite` 管理。
 - 备份为本地 JSON 文件（`SeichiTabiLibrary` v1），包含 guides、places、guide order、notes、favorites、photos 和 visits；不包含应用偏好或 Atlas 全量目录。
-- 外部请求仅用于 Anitabi 目录/详情、Bangumi 封面、Apple Maps 链接解析和 MapKit 显示。Debug 的公共截图路径仍为可选开发能力。
+- 外部请求用于 Anitabi 目录/详情、Bangumi 封面、Apple Maps 链接解析和 MapKit 显示。Check In 仅在前台主动请求 When In Use 定位，位置用于本机 100 米验证，不上传到 SeichiTabi 服务。Debug 的公共截图路径仍为可选开发能力。
 
 ## 发布与数据授权
 

@@ -1,10 +1,9 @@
-import SwiftUI
 import SwiftData
+import SwiftUI
 
 struct VisitLogsSection: View {
     let place: SavedPlace
     @Environment(\.modelContext) private var modelContext
-    @State private var visitDate = Date()
     @State private var errorMessage: String?
 
     private var sortedLogs: [VisitLog] {
@@ -15,23 +14,27 @@ struct VisitLogsSection: View {
     }
 
     var body: some View {
-        Section("Visits") {
+        Section("Check In") {
+            VisitCheckInControl(
+                coordinate: SpotCoordinate(latitude: place.latitude, longitude: place.longitude),
+                visits: place.visitLogs
+            ) { location, now in
+                try SavedPlaceService().checkIn(to: place, location: location, at: now, in: modelContext)
+            }
+        }
+
+        Section("Visit History") {
             if sortedLogs.isEmpty {
-                Text("Not visited yet")
-                    .foregroundStyle(.secondary)
+                Text("No visits yet").foregroundStyle(.secondary)
             } else {
                 ForEach(sortedLogs, id: \.id) { log in
-                    Text(log.date, format: .dateTime.year().month().day())
+                    Text(log.date, format: .dateTime.year().month().day().hour().minute())
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             Button("Delete Visit", systemImage: "trash", role: .destructive) {
                                 delete(log)
                             }
                         }
                 }
-            }
-            DatePicker("Visit date", selection: $visitDate, in: ...Date(), displayedComponents: .date)
-            Button("Add Visit", systemImage: "checkmark.circle") {
-                addVisit()
             }
         }
         .alert("Couldn't Update Visits", isPresented: Binding(
@@ -41,18 +44,6 @@ struct VisitLogsSection: View {
             Button("OK", role: .cancel) { errorMessage = nil }
         } message: {
             Text(errorMessage ?? "Please try again.")
-        }
-    }
-
-    private func addVisit() {
-        do {
-            try SavedPlaceService().addVisit(
-                to: place,
-                date: Calendar.current.startOfDay(for: visitDate),
-                in: modelContext
-            )
-        } catch {
-            errorMessage = "The visit couldn't be saved. Please try again.\n\(error.localizedDescription)"
         }
     }
 
