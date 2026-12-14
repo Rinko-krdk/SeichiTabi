@@ -13,6 +13,7 @@ DerivedData/
 # Xcode build products
 build/
 *.ipa
+*.xcarchive/
 *.dSYM/
 
 # Local caches, generated results and credentials
@@ -23,6 +24,8 @@ __pycache__/
 .env.*
 !.env.example
 *.p12
+*.p8
+*.provisionprofile
 *.mobileprovision
 # Personal Debug Atlas resources.
 /SeichiTabi/Resources/atlas-local-index.json

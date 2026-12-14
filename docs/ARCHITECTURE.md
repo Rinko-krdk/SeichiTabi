@@ -53,11 +53,13 @@ Deleting a saved place runs in a separate ModelContext, cascades its visits and 
 
 Atlas and Anime use `AtlasCatalogueStore`, `AnitabiAtlasClient`, `AtlasLocalMedia`, `AtlasWorkCovers` and the optional Debug public-screenshot fallback. Atlas reads cached coordinates first in every configuration. A bundled Debug sample can seed or repair that shared cache; Release does not bundle the sample or enable static downloads. Detail shards and screenshots stay outside SwiftData. Network work covers are decoded to 128 px thumbnails, held in an in-memory `NSCache`, and persisted as JPEGs under `Caches/AtlasCovers` keyed by work ID so covers survive relaunch without re-downloading.
 
-The Atlas place card's Favorite action calls `SavedPlaceService.toggleFavorite`; Add to Guide ensures the same `SavedPlace` and creates a `GuidePlace`; Check In opens the shared foreground location flow. A place already saved is reused rather than duplicated; a failed identity fetch aborts creation. Available image/source metadata fills existing snapshot fields without replacing personal edits. The card links to `PlaceDetailView` for personal photos and editing. The Favorite state is read from `SavedPlace`, not UserDefaults. Atlas Browse Favorites Only queries favorite saved places.
+The Atlas place card's Favorite action calls `SavedPlaceService.toggleFavorite`; Add to Guide ensures the same `SavedPlace` and creates a `GuidePlace`; Check In opens the shared foreground location flow. A place already saved is reused rather than duplicated; a failed identity fetch aborts creation. Available image/source metadata fills existing snapshot fields without replacing personal edits. The card links to `PlaceDetailView` for personal photos and editing. The Favorite state is read from `SavedPlace`, not UserDefaults. Anime queries favorite saved places for Favorites Only.
+
+`AnimeView` owns the work browser and spot list. `AtlasViewModel.spotThumbnail` resolves bundled artwork, authorized catalogue images or the Debug public fallback. `AtlasLocalMedia` shares one 320 px preview pipeline across visible rows and filtered markers. Concurrent loads share a task. Remote previews use a 16 MB memory cache and atomic JPEG writes under `Caches/AtlasSpotThumbnails` keyed by spot and URL. A local lookup preserves public titles and cache keys across launches. Batched oldest-first trimming targets 100 MB. Cache loss affects only previews.
 
 ### Photo comparison
 
-Atlas and Place Detail share `ComparePhotosView`. The comparison session keeps the current PhotosPicker file representation in memory. Saved places persist the supplied bytes in external SwiftData storage. `ComparisonCanvas` shares the vertical layout and optional capture footer between preview and full-resolution PNG export. Automatically loaded and manually selected references use the same export flow.
+Atlas and Place Detail share `ComparePhotosView`. The comparison session keeps the current PhotosPicker file representation in memory. Saved places persist the supplied bytes in external SwiftData storage. `ComparisonCanvas` shares the vertical layout and optional capture footer between preview and full-resolution PNG export. `ComparisonReferenceLoader` reads original local bytes or authorized remote references independently of the preview cache. Automatic and manually selected references share the same crop and export flow. `ComparisonShareImage` handles color and HDR conversion. The app requests add-only Photos access when saving.
 
 ### Visits
 
@@ -69,11 +71,13 @@ Atlas and Place Detail share `ComparePhotosView`. The comparison session keeps t
 
 ## Maps and settings
 
-`PlaceMapLayout` validates coordinates and computes bounded regions for `GuideMapView` and `PlaceMapView`. `GuideMapView` is shared by guide detail and compact previews; `PlaceMapView` shows one place. Both observe Standard/Satellite and the show-visited preference through AppStorage. Invalid coordinates are excluded from maps but remain editable.
+`PlaceMapLayout` validates coordinates and computes bounded regions for `GuideMapView` and `PlaceMapView`. `GuideMapView` is shared by guide detail and compact previews; `PlaceMapView` shows one place. Both observe Standard/Satellite through AppStorage. Only multi-place maps apply the show-visited preference. Guide connectors hand walking directions to Apple Maps or Google Maps, with a web fallback for Google Maps. Invalid coordinates are excluded from maps but remain editable.
 
-Atlas markers use the geographic span of the visible `MKMapRect`, not the screen size. `AtlasViewport.spotDisplay` hides markers above roughly 200 km, samples a 4×6 grid between roughly 50 and 200 km, and restores the normal 5×7/8×12 grid below that range. Hysteresis (190/205 km and 45/55 km) prevents flicker at the thresholds. An explicit work filter keeps a sampled layer visible when fitting a work that spans a wider area. The map remains full-bleed under the status bar, while `MapScaleView` is placed as a standalone bottom-leading overlay inside the safe area instead of in the map control cluster.
+Unfiltered Atlas uses the geographic span of the visible map rectangle. It hides markers at country scale, uses a 4×6 grid at regional scale and chooses a 3×4, 5×7 or 8×12 grid by camera distance at normal density. The highest priority in each occupied cell wins. Hysteresis at 190/205 km and 45/55 km prevents flicker.
 
-Settings stores appearance and map preferences in UserDefaults. Backup files use Files import/export. The store and backup remain local; Atlas/Bangumi/MapKit requests are the only external traffic. The public screenshot path is Debug-only.
+Filtering bypasses the grid. `MapReader` projects every matching spot independently, allowing overlap at real coordinates. Camera distance selects 10 pt dots above 25 km, 40×30 pt previews in the city and 64×48 pt previews below 2.5 km, with 10% hysteresis. Missing images stay selectable as dots. Only on-screen city and street annotations request previews. The scale and compass sit above the tab bar.
+
+Settings stores appearance and map preferences in UserDefaults. Backup files use Files import/export. The library stays local. Users choose the destination for file backups and external directions. The public screenshot path is Debug-only.
 
 ## Decisions and limits
 

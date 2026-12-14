@@ -5,7 +5,7 @@ SeichiTabi is an iOS anime pilgrimage planner using SwiftUI, Observation, SwiftD
 ## Architecture and ownership
 
 - Preserve the existing lightweight MVVM architecture and source directories.
-- Models describe persisted domain data. Views own UI composition, bindings, `@Query` and currently some ModelContext mutations. ViewModels own presentation state and coordinate actions. Services encapsulate external APIs/framework work. Anitabi candidate values map API responses to editable spot drafts.
+- Models describe persisted domain data. Views own UI composition, bindings, `@Query` and currently some ModelContext mutations. ViewModels own presentation state and coordinate actions. Services encapsulate external APIs/framework work. Atlas catalogue entries stay outside SwiftData. Saving a spot copies a snapshot into SavedPlace using its composite Anitabi key.
 - Components are reusable presentation; utilities are small supporting functions. Add layers only for a concrete maintenance need.
 - Prefer focused, explainable changes and existing Apple frameworks. Explain a new dependency's need and trade-offs before adding it; avoid unrelated upgrades.
 - The developer retains ownership of core logic. Explain significant state transitions, data flow, persistence rules and design decisions. Respect requests for guidance or partial implementation.
