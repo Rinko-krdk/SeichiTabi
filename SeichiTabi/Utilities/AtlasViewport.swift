@@ -1,6 +1,12 @@
 import MapKit
 
 nonisolated struct AtlasViewport: Equatable, Sendable {
+    enum SpotDisplay: Equatable, Sendable {
+        case hidden
+        case lowDensity
+        case normal
+    }
+
     let x: Double
     let y: Double
     let width: Double
@@ -15,17 +21,64 @@ nonisolated struct AtlasViewport: Equatable, Sendable {
         self.cameraDistance = cameraDistance
     }
 
+    /// Largest visible dimension in metres at the centre latitude.
+    var visibleSpanMeters: Double {
+        guard width.isFinite, height.isFinite, width > 0, height > 0, x.isFinite, y.isFinite else { return 0 }
+        let centre = MKMapPoint(x: x + width / 2, y: y + height / 2).coordinate
+        return max(width, height) * MKMetersPerMapPointAtLatitude(centre.latitude)
+    }
+
+    /// Hysteresis keeps the marker layer from flickering at the zoom thresholds.
+    func spotDisplay(previous: SpotDisplay?) -> SpotDisplay {
+        Self.spotDisplay(forVisibleSpanMeters: visibleSpanMeters, previous: previous)
+    }
+
+    nonisolated static func spotDisplay(
+        forVisibleSpanMeters span: Double,
+        previous: SpotDisplay?
+    ) -> SpotDisplay {
+        guard span.isFinite, span > 0 else { return .hidden }
+        let kilometres = span / 1_000
+        switch previous {
+        case .hidden:
+            if kilometres < 45 { return .normal }
+            if kilometres < 190 { return .lowDensity }
+            return .hidden
+        case .normal:
+            if kilometres <= 55 { return .normal }
+            if kilometres <= 205 { return .lowDensity }
+            return .hidden
+        case .lowDensity, .none:
+            if kilometres < 45 { return .normal }
+            if kilometres > 205 { return .hidden }
+            return .lowDensity
+        }
+    }
+
     // One representative per occupied cell. The grid is rebuilt for the current viewport only.
-    func markers(in works: [AtlasWork], filter: AtlasFilter, focused: AnitabiSourceKey?) -> [AtlasPoint] {
-        guard width.isFinite, height.isFinite, width > 0, height > 0, x.isFinite, y.isFinite else { return [] }
+    func markers(
+        in works: [AtlasWork],
+        filter: AtlasFilter,
+        focused: AnitabiSourceKey?,
+        display: SpotDisplay = .normal
+    ) -> [AtlasPoint] {
+        guard display != .hidden,
+              width.isFinite, height.isFinite, width > 0, height > 0, x.isFinite, y.isFinite else { return [] }
         let columns: Int
         let rows: Int
-        if cameraDistance > 250_000 {
-            (columns, rows) = (3, 4)
-        } else if cameraDistance > 25_000 {
-            (columns, rows) = (5, 7)
-        } else {
-            (columns, rows) = (8, 12)
+        switch display {
+        case .hidden:
+            return []
+        case .lowDensity:
+            (columns, rows) = (4, 6)
+        case .normal:
+            if cameraDistance > 250_000 {
+                (columns, rows) = (3, 4)
+            } else if cameraDistance > 25_000 {
+                (columns, rows) = (5, 7)
+            } else {
+                (columns, rows) = (8, 12)
+            }
         }
 
         let worldWidth = MKMapRect.world.width

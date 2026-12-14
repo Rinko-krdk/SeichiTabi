@@ -3,7 +3,7 @@ import SwiftUI
 import SwiftData
 
 struct PlaceDetailView: View {
-    private enum Field: CaseIterable { case name, address, note, favorite, photo, coordinate }
+    private enum Field: CaseIterable { case name, favorite, photo, coordinate }
 
     let place: SavedPlace
 
@@ -14,8 +14,6 @@ struct PlaceDetailView: View {
     @State private var stagedPhotoDuringConfirmation = false
 
     @State private var name: String
-    @State private var address: String
-    @State private var note: String
     @State private var photoData: Data?
     @State private var isLoadingPhoto = false
     @State private var isFavorite: Bool
@@ -30,8 +28,6 @@ struct PlaceDetailView: View {
     init(place: SavedPlace) {
         self.place = place
         _name = State(initialValue: place.name)
-        _address = State(initialValue: place.address)
-        _note = State(initialValue: place.note ?? "")
         _photoData = State(initialValue: place.photoData)
         _isFavorite = State(initialValue: place.isFavorite)
         _latitude = State(initialValue: SpotCoordinate.text(for: place.latitude))
@@ -55,9 +51,6 @@ struct PlaceDetailView: View {
                 if !hasValidName {
                     Text("Place name is required.").font(.caption).foregroundStyle(.red)
                 }
-                TextField("Address", text: tracking($address) {
-                    stage(.address, timing: .afterTyping, change: .address($0))
-                })
                 Button {
                     isFavorite.toggle()
                     stage(.favorite, timing: .immediate, change: .favorite(isFavorite))
@@ -72,9 +65,6 @@ struct PlaceDetailView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                TextField("Note", text: tracking($note) {
-                    stage(.note, timing: .afterTyping, change: .note($0))
-                }, axis: .vertical)
             }
             if let work = place.sourceAnimeTitle, !work.isEmpty {
                 Section("Source Work") { Text(work) }

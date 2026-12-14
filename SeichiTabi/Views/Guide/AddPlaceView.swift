@@ -8,15 +8,12 @@ struct AddPlaceView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var saveError: String?
     @State private var name = ""
-    @State private var address = ""
-    @State private var note = ""
     @State private var latitude = ""
     @State private var longitude = ""
     @State private var isFavorite = false
     @State private var photoData: Data?
     @State private var isLoadingPhoto = false
     @State private var mapsImport = AppleMapsImportState()
-    @State private var suggestedAddress: String?
 
     init(guide: Guide? = nil) {
         self.guide = guide
@@ -36,7 +33,6 @@ struct AddPlaceView: View {
 
             Section("Place") {
                 TextField("Name", text: $name)
-                TextField("Address", text: $address)
                 Button {
                     isFavorite.toggle()
                 } label: {
@@ -50,7 +46,6 @@ struct AddPlaceView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                TextField("Note", text: $note, axis: .vertical)
             }
 
             SpotPhotoPicker(photoData: $photoData, isLoading: $isLoadingPhoto)
@@ -90,8 +85,8 @@ struct AddPlaceView: View {
 
     private func save() {
         guard let coordinate, canSave else { return }
-        let draft = PlaceDraft(name: name, address: address, coordinate: coordinate,
-                               note: note, isFavorite: isFavorite, photoData: photoData)
+        let draft = PlaceDraft(name: name, address: "", coordinate: coordinate,
+                               note: "", isFavorite: isFavorite, photoData: photoData)
         do {
             try SavedPlaceService().create(draft, addingTo: guide, in: modelContext)
             dismiss()
@@ -103,11 +98,6 @@ struct AddPlaceView: View {
     private func applyImportedPlace(_ place: AppleMapsPlace) {
         latitude = SpotCoordinate.text(for: place.coordinate.latitude)
         longitude = SpotCoordinate.text(for: place.coordinate.longitude)
-        if address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || address == suggestedAddress {
-            let importedAddress = place.address ?? place.name
-            address = importedAddress ?? ""
-            suggestedAddress = importedAddress
-        }
         if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let importedName = place.name {
             name = importedName
         }

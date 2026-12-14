@@ -122,6 +122,38 @@ struct AtlasCatalogueTests {
             .markers(in: [work], filter: AtlasFilter(workID: 49892), focused: nil).isEmpty)
     }
 
+    @Test func spotDisplayHidesCountryScaleAndUsesHysteresis() {
+        #expect(AtlasViewport.spotDisplay(forVisibleSpanMeters: 250_000, previous: nil) == .hidden)
+        #expect(AtlasViewport.spotDisplay(forVisibleSpanMeters: 100_000, previous: nil) == .lowDensity)
+        #expect(AtlasViewport.spotDisplay(forVisibleSpanMeters: 40_000, previous: nil) == .normal)
+
+        // Hidden only returns once the view is inside the re-show threshold.
+        #expect(AtlasViewport.spotDisplay(forVisibleSpanMeters: 195_000, previous: .hidden) == .hidden)
+        #expect(AtlasViewport.spotDisplay(forVisibleSpanMeters: 180_000, previous: .hidden) == .lowDensity)
+        #expect(AtlasViewport.spotDisplay(forVisibleSpanMeters: 40_000, previous: .hidden) == .normal)
+
+        // Normal remains until the wider threshold, then drops to low density.
+        #expect(AtlasViewport.spotDisplay(forVisibleSpanMeters: 50_000, previous: .normal) == .normal)
+        #expect(AtlasViewport.spotDisplay(forVisibleSpanMeters: 60_000, previous: .normal) == .lowDensity)
+        #expect(AtlasViewport.spotDisplay(forVisibleSpanMeters: 40_000, previous: .lowDensity) == .normal)
+        #expect(AtlasViewport.spotDisplay(forVisibleSpanMeters: 210_000, previous: .lowDensity) == .hidden)
+    }
+
+    @Test func visibleSpanIsGeographicAndHiddenDisplayReturnsNoMarkers() throws {
+        let center = CLLocationCoordinate2D(latitude: 36, longitude: 138)
+        let mapPoint = MKMapPoint(center)
+        let width = 100_000 / MKMetersPerMapPointAtLatitude(center.latitude)
+        let viewport = AtlasViewport(
+            rect: MKMapRect(x: mapPoint.x, y: mapPoint.y, width: width, height: width / 2),
+            cameraDistance: 0
+        )
+        #expect(abs(viewport.visibleSpanMeters - 100_000) < 1_000)
+
+        let work = AtlasWork(id: 22759, title: "Example", localizedTitle: nil,
+                             points: [try point("p", x: mapPoint.x, y: mapPoint.y, priority: 1)])
+        #expect(viewport.markers(in: [work], filter: AtlasFilter(), focused: nil, display: .hidden).isEmpty)
+    }
+
     @Test func viewportWrapsAcrossTheDateLine() throws {
         let edge = MKMapRect.world.width
         let equator = MKMapRect.world.height / 2
@@ -490,6 +522,63 @@ struct AtlasCoverTests {
         #expect(requests.allSatisfy { $0.value(forHTTPHeaderField: "User-Agent") == AppProject.userAgent })
     }
 
+    @Test func diskCacheReusesCoverAfterRestartWithoutNetwork() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: "AtlasCovers-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let png = try #require(Self.png)
+        let transport = CoverTransport([
+            .init(status: 302, headers: ["Location": "https://lain.bgm.tv/r/200/pic/cover/l/sample.jpg"]),
+            .init(data: png, status: 200, headers: ["Content-Type": "image/png"])
+        ])
+        let first = AtlasWorkCovers(send: { try await transport.send($0) }, directory: directory)
+        _ = try #require(await first.cover(for: 22759))
+        #expect(await transport.requests.count == 2)
+
+        // A new actor has an empty NSCache and a transport that would fail if it were called.
+        let empty = CoverTransport([])
+        let restarted = AtlasWorkCovers(send: { try await empty.send($0) }, directory: directory)
+        let reloaded = try #require(await restarted.cover(for: 22759))
+        #expect(reloaded.width == 1 && reloaded.height == 1)
+        #expect(await empty.requests.isEmpty)
+    }
+
+    @Test func corruptDiskCacheFallsBackToNetwork() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: "AtlasCovers-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try Data("not an image".utf8).write(to: directory.appending(path: "22759.jpg"))
+
+        let png = try #require(Self.png)
+        let transport = CoverTransport([
+            .init(status: 302, headers: ["Location": "https://lain.bgm.tv/r/200/pic/cover/l/sample.jpg"]),
+            .init(data: png, status: 200, headers: ["Content-Type": "image/png"])
+        ])
+        let covers = AtlasWorkCovers(send: { try await transport.send($0) }, directory: directory)
+        _ = try #require(await covers.cover(for: 22759))
+        #expect(await transport.requests.count == 2)
+    }
+
+    @Test func concurrentCoverRequestsForSameWorkDownloadOnce() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: "AtlasCovers-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let png = try #require(Self.png)
+        let transport = CountingCoverTransport(png: png)
+        let covers = AtlasWorkCovers(send: { try await transport.send($0) }, directory: directory)
+
+        async let first = covers.cover(for: 22759)
+        async let second = covers.cover(for: 22759)
+        let a = try #require(await first)
+        let b = try #require(await second)
+        #expect(a === b)
+        #expect(await transport.requests == 2)
+    }
+
+    private static let png = Data(base64Encoded:
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOQrHgIAAIgAXPH1/6VAAAAAElFTkSuQmCC")
+
     @Test func missingAndUnexpectedCoverRedirectsDoNotFetchImagesAndRateLimitPausesRequests() async {
         let transport = CoverTransport([
             .init(status: 302, headers: ["Location": "https://lain.bgm.tv/img/no_icon_subject.png"]),
@@ -509,6 +598,27 @@ struct AtlasCoverTests {
         #expect(await covers.cover(for: 4, now: now.addingTimeInterval(120)) == nil)
         let requests = await transport.requests
         #expect(requests.count == 4 && requests.allSatisfy { $0.url?.host == "api.bgm.tv" })
+    }
+}
+
+private actor CountingCoverTransport {
+    private(set) var requests = 0
+    private let png: Data
+
+    init(png: Data) { self.png = png }
+
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        requests += 1
+        try? await Task.sleep(for: .milliseconds(20))
+        guard let url = request.url else { throw URLError(.badServerResponse) }
+        if url.host == "api.bgm.tv" {
+            let response = HTTPURLResponse(url: url, statusCode: 302, httpVersion: nil,
+                                           headerFields: ["Location": "https://lain.bgm.tv/r/200/pic/cover/l/sample.jpg"])
+            return (Data(), try #require(response))
+        }
+        let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil,
+                                       headerFields: ["Content-Type": "image/png"])
+        return (png, try #require(response))
     }
 }
 

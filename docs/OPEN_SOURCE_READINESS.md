@@ -1,6 +1,6 @@
 # SeichiTabi 数据与开源说明
 
-更新日期：2026-12-13。SeichiTabi 是个人使用项目，不计划 App Store 发行或公开生产服务。本页保留许可证、数据来源、隐私和交接所需事项；Phase 5 结束主动开发。
+更新日期：2026-12-14。SeichiTabi 是个人使用项目，不计划 App Store 发行或公开生产服务。本页保留许可证、数据来源、隐私和交接所需事项；Phase 5 结束主动开发。
 
 ## 开源与项目标识
 
@@ -10,7 +10,7 @@
 
 ## 数据与网络边界
 
-- 用户数据保存在新的 SwiftData store：Guide、GuidePlace、SavedPlace、VisitLog；照片存储在 SavedPlace 的 external-storage 属性中。旧 store 保留在磁盘并复制到 `LegacyStoreBackup`，不自动迁移。
+- 用户数据保存在新的 SwiftData store：Guide、GuidePlace、SavedPlace、VisitLog；照片存储在 SavedPlace 的 external-storage 属性中。旧 store 保留在磁盘，并复制为 `LegacyStoreBackup/snapshot-<id>/` 快照（含 manifest），不自动迁移。
 - Atlas 目录保持外部缓存，不将全量目录写入 SwiftData。SavedPlace 只保存名称、坐标、作品标题、来源和远程图片 URL 等必要快照。
 - Atlas 收藏从旧 UserDefaults 一次性导入，之后统一由 `SavedPlace.isFavorite` 管理。
 - 备份为本地 JSON 文件（`SeichiTabiLibrary` v1），包含 guides、places、guide order、notes、favorites、photos 和 visits；不包含应用偏好或 Atlas 全量目录。
@@ -28,7 +28,7 @@
 
 ## 验证
 
-- 2026-12-13：60 个 macOS host 测试、17 个套件通过（1 个本地样本测试跳过）；通用 iOS Debug build-for-testing 通过。
+- 2026-12-14：69 个 macOS host 测试、17 个套件通过（1 个本地样本测试跳过）；通用 iOS Debug build-for-testing 通过。
 - 覆盖：Atlas 收藏导入幂等性、SavedPlace 去重、多 Guide 引用、Guide/地点/VisitLog 删除语义、到访派生、照片持久化、备份往返与失败回滚。
 - 未验证：真机交互、旧 store 的实际备份/新库启动、Atlas live 数据、正式签名或商店流程。
 

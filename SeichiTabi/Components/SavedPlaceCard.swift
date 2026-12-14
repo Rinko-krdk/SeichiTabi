@@ -18,18 +18,6 @@ struct SavedPlaceCard: View {
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
                     }
-                    if !place.address.isEmpty {
-                        Text(place.address)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
-                    }
-                    if let note = place.note, !note.isEmpty {
-                        Text(note)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
-                    }
                 }
                 Spacer()
                 if place.isFavorite {

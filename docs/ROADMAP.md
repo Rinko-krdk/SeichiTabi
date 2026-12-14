@@ -21,13 +21,13 @@ The library uses `Guide`, `GuidePlace`, `SavedPlace` and `VisitLog`. `SavedPlace
 
 ## Data migration
 
-The new app opens a new store and leaves the old store untouched. Before first use it copies the old store into `LegacyStoreBackup`. Old guides, spots, photos and visits are not migrated automatically. Atlas favorites are imported once, idempotently. Old v1–v3 plan backups are not supported; the current backup format is `SeichiTabiLibrary` version 1.
+The new app opens a new store and leaves the old store untouched. Before first use it makes a verified snapshot under `LegacyStoreBackup/snapshot-<id>/`. Old guides, spots, photos and visits are not migrated automatically. Atlas favorites are imported once, idempotently. Old v1–v3 plan backups are not supported; the current backup format is `SeichiTabiLibrary` version 1.
 
 ## Atlas and Anime
 
 Atlas reads cached coordinates first across build configurations; a personal Debug sample can seed the cache. Release still excludes the sample and static downloader. Debug can display Bangumi covers and refresh coordinates through authorized cache-first downloads. Live endpoint and screenshot checks remain pending permission confirmation. The prototype provides local work search, viewport marker limits and source-attributed place details. Incomplete curated Series filtering was removed. iPhone interaction and performance checks remain developer-run. [Prototype acceptance](../changes/map-first-atlas.md)
 
-The place card keeps its 16:9 hero, Apple Maps navigation, Favorite, Add to Guide and Mark as Visited actions. Saved places link to personal details. iPhone presentation and action acceptance remain pending. [Place card checks](../changes/atlas-place-card.md)
+Atlas hides markers at country scale, samples at regional scale and restores normal density as the camera zooms in. The MapScale is placed inside the safe area. The place card keeps its 16:9 hero, Apple Maps navigation, Favorite, Add to Guide and Mark as Visited actions. Saved places link to personal details. iPhone presentation and action acceptance remain pending. [Place card checks](../changes/atlas-place-card.md)
 
 ## Remaining work
 
@@ -41,11 +41,11 @@ The place card keeps its 16:9 hero, Apple Maps navigation, Favorite, Add to Guid
 
 Use the [README commands](../README.md#environment) for host tests and generic iOS compilation. UI testing is developer-run.
 
-Phase 3 verification on Xcode 27.0 passed **60 host tests across 17 suites** (one local-sample test skipped) and generic iOS Debug build-for-testing. Simulator/device checks were not run.
+Current verification on Xcode 27.0 passed **69 host tests across 17 suites** (one local-sample test skipped) and generic iOS Debug build-for-testing. Simulator/device checks were not run.
 
 Phase 4 changes are implemented in the working tree and await developer iPhone acceptance. Focused host checks passed for Atlas parsing/filtering/cache, saved-place identity and snapshots, favorite import, Guide ordering and legacy backup retry/integrity. Generic iOS Debug build-for-testing passed. No Simulator or device interaction was run by the agent.
 
-The host suite covers place identity/deduplication, multi-guide membership, guide deletion, place deletion, visit derivation, coordinates/maps, photo persistence, Atlas favorite import, backup round-trips and failure rollback.
+The host suite covers place identity/deduplication, multi-guide membership, guide deletion, place deletion, visit derivation, coordinates/maps, photo persistence, Atlas favorite import, backup round-trips, failure rollback and Atlas viewport display thresholds.
 
 ## Compatibility and known limits
 

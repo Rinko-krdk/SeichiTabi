@@ -215,9 +215,10 @@ actor AtlasCatalogueStore {
         return try? JSONDecoder().decode(type, from: data)
     }
 
-    func markers(in viewport: AtlasViewport, filter: AtlasFilter, focused: AnitabiSourceKey?) -> [AtlasPoint] {
+    func markers(in viewport: AtlasViewport, filter: AtlasFilter, focused: AnitabiSourceKey?,
+                 display: AtlasViewport.SpotDisplay = .normal) -> [AtlasPoint] {
         guard let index, !Task.isCancelled else { return [] }
-        return viewport.markers(in: index.works, filter: filter, focused: focused)
+        return viewport.markers(in: index.works, filter: filter, focused: focused, display: display)
     }
 
     private func detailFile(for index: AtlasIndex) -> URL? {

@@ -38,10 +38,22 @@ struct AtlasMapView: View {
     @State private var visiblePoints: [AtlasPoint] = []
     @State private var workImages: [Int: CGImage] = [:]
     @State private var focusedPoint: AnitabiSourceKey?
+    @State private var spotDisplay: AtlasViewport.SpotDisplay = .hidden
     @State private var panel: Panel?
+    @Namespace private var mapScope
 
     var body: some View {
-        Map(position: $position) {
+        ZStack(alignment: .bottomLeading) {
+            mapContent
+            MapScaleView(scope: mapScope)
+                .padding(.leading, 16)
+                .safeAreaPadding(.bottom, 12)
+        }
+        .mapScope(mapScope)
+    }
+
+    private var mapContent: some View {
+        Map(position: $position, scope: mapScope) {
             ForEach(visiblePoints) { point in
                 Annotation("", coordinate: location(of: point), anchor: .center) {
                     Button {
@@ -65,7 +77,6 @@ struct AtlasMapView: View {
         .mapStyle(preferredMapStyle.mapStyle)
         .mapControls {
             MapCompass()
-            MapScaleView()
         }
         .onMapCameraChange(frequency: .onEnd) { context in
             viewport = AtlasViewport(rect: context.rect, cameraDistance: context.camera.distance)
@@ -160,7 +171,9 @@ struct AtlasMapView: View {
             statusLabel(Text("No coordinate catalogue is cached on this device."))
             #endif
         } else if visiblePoints.isEmpty {
-            statusLabel(Text("No matching markers here. Pan, zoom out, or fit the map."))
+            statusLabel(Text(spotDisplay == .hidden
+                ? "Zoom in to show pilgrimage locations."
+                : "No matching markers here. Pan or fit the map."))
         }
     }
 
@@ -173,7 +186,23 @@ struct AtlasMapView: View {
     }
 
     private func updateMarkers(for request: MarkerRequest) async {
-        let points = await model.store.markers(in: request.viewport, filter: request.filter, focused: request.focused)
+        var display = request.viewport.spotDisplay(previous: spotDisplay)
+        // An explicit work filter is a deliberate focus; keep a sampled layer visible even when
+        // fitting a work whose places span more than the usual regional threshold.
+        if display == .hidden, request.filter.workID != nil {
+            display = .lowDensity
+        }
+        spotDisplay = display
+        guard display != .hidden else {
+            visiblePoints = []
+            return
+        }
+        let points = await model.store.markers(
+            in: request.viewport,
+            filter: request.filter,
+            focused: request.focused,
+            display: display
+        )
         guard !Task.isCancelled else { return }
         visiblePoints = points
     }

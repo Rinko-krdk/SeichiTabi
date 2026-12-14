@@ -12,9 +12,7 @@ struct PlaceDraft {
 
 enum PlaceEdit {
     case name(String)
-    case address(String)
     case coordinate(SpotCoordinate)
-    case note(String)
     case favorite(Bool)
     case photo(Data?)
 }
@@ -181,8 +179,6 @@ struct SavedPlaceService {
             let value = name.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !value.isEmpty else { throw SavedPlaceError.invalidFields }
             try saveField(on: place, at: \.name, value: value, in: context, persist: persist)
-        case .address(let address):
-            try saveField(on: place, at: \.address, value: address, in: context, persist: persist)
         case .coordinate(let coordinate):
             guard coordinate.isValid else { throw SavedPlaceError.invalidFields }
             let original = SpotCoordinate(latitude: place.latitude, longitude: place.longitude)
@@ -194,8 +190,6 @@ struct SavedPlaceService {
                 (place.latitude, place.longitude) = (original.latitude, original.longitude)
                 throw error
             }
-        case .note(let note):
-            try saveField(on: place, at: \.note, value: note.isEmpty ? nil : note, in: context, persist: persist)
         case .favorite(let isFavorite):
             try saveField(on: place, at: \.isFavorite, value: isFavorite, in: context, persist: persist)
         case .photo(let data):

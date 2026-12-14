@@ -45,13 +45,13 @@ Collection queries all `Guide` and `SavedPlace` records. Favorites, Visited and 
 
 Create Guide and Edit Guide use `GuideService`. Guide detail shows `entries` sorted by `position`, supports adding a new or existing place, removing a connection and reordering. Deleting a guide removes only the guide and its `GuidePlace` records.
 
-Add Place uses manual fields or a pasted Apple Maps link. `SavedPlaceService.create` inserts the place and optional GuidePlace in one save. Place detail edits name, address, note, favorite, photo and coordinates through `SavedPlaceService`; `EditorAutosave` keeps the existing field-level save behavior.
+Add Place uses manual fields or a pasted Apple Maps link. `SavedPlaceService.create` inserts the place and optional GuidePlace in one save. Place detail edits name, favorite, photo and coordinates through `SavedPlaceService`; address and note are no longer shown or edited (their persisted fields remain for compatibility). `EditorAutosave` keeps the existing field-level save behavior.
 
 Deleting a saved place runs in a separate ModelContext, cascades its visits and guide connections, and never deletes guides. Deleting a guide does the reverse and never deletes places. Removing a GuidePlace leaves the place, photo, favorites and visits untouched.
 
 ### Atlas and Anime
 
-Atlas and Anime use `AtlasCatalogueStore`, `AnitabiAtlasClient`, `AtlasLocalMedia`, `AtlasWorkCovers` and the optional Debug public-screenshot fallback. Atlas reads cached coordinates first in every configuration. A bundled Debug sample can seed or repair that shared cache; Release does not bundle the sample or enable static downloads. Detail shards and screenshots stay outside SwiftData.
+Atlas and Anime use `AtlasCatalogueStore`, `AnitabiAtlasClient`, `AtlasLocalMedia`, `AtlasWorkCovers` and the optional Debug public-screenshot fallback. Atlas reads cached coordinates first in every configuration. A bundled Debug sample can seed or repair that shared cache; Release does not bundle the sample or enable static downloads. Detail shards and screenshots stay outside SwiftData. Network work covers are decoded to 128 px thumbnails, held in an in-memory `NSCache`, and persisted as JPEGs under `Caches/AtlasCovers` keyed by work ID so covers survive relaunch without re-downloading.
 
 The Atlas place card's Favorite action calls `SavedPlaceService.toggleFavorite`; Add to Guide ensures the same `SavedPlace` and creates a `GuidePlace`; Mark as Visited creates a `VisitLog` for today. A place already saved is reused rather than duplicated; a failed identity fetch aborts creation. Available image/source metadata fills existing snapshot fields without replacing personal edits. The card links to `PlaceDetailView` for personal photos, notes and editing. The Favorite state is read from `SavedPlace`, not UserDefaults. Atlas Browse Favorites Only queries favorite saved places.
 
@@ -66,6 +66,8 @@ The Atlas place card's Favorite action calls `SavedPlaceService.toggleFavorite`;
 ## Maps and settings
 
 `PlaceMapLayout` validates coordinates and computes bounded regions for `GuideMapView` and `PlaceMapView`. `GuideMapView` is shared by guide detail and compact previews; `PlaceMapView` shows one place. Both observe Standard/Satellite and the show-visited preference through AppStorage. Invalid coordinates are excluded from maps but remain editable.
+
+Atlas markers use the geographic span of the visible `MKMapRect`, not the screen size. `AtlasViewport.spotDisplay` hides markers above roughly 200 km, samples a 4×6 grid between roughly 50 and 200 km, and restores the normal 5×7/8×12 grid below that range. Hysteresis (190/205 km and 45/55 km) prevents flicker at the thresholds. An explicit work filter keeps a sampled layer visible when fitting a work that spans a wider area. The map remains full-bleed under the status bar, while `MapScaleView` is placed as a standalone bottom-leading overlay inside the safe area instead of in the map control cluster.
 
 Settings stores appearance and map preferences in UserDefaults. Backup files use Files import/export. The store and backup remain local; Atlas/Bangumi/MapKit requests are the only external traffic. The public screenshot path is Debug-only.
 
