@@ -20,26 +20,3 @@ nonisolated struct AnitabiDetailPoint: Decodable, Sendable {
         originURL = try c.decodeIfPresent(String.self, forKey: .originURL)
     }
 }
-
-struct BangumiSearchPage: Decodable {
-    let data: [BangumiSubject]
-    let total: Int
-    let limit: Int
-    let offset: Int
-}
-
-struct BangumiSubject: Decodable, Identifiable {
-    struct Images: Decodable { let common: String? }
-    let id: Int
-    let name: String
-    let name_cn: String?
-    let images: Images?
-
-    var displayTitle: String {
-        if let localizedName = name_cn?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !localizedName.isEmpty {
-            return localizedName
-        }
-        return name
-    }
-}

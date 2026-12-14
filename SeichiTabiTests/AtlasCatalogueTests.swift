@@ -37,7 +37,7 @@ struct AtlasCatalogueTests {
         let index = try #require(model.index)
         #expect(!model.isLoading && model.indexError == nil)
         #expect(AtlasFilter().search(index.works, query: " 花开伊吕波 ").map(\.id) == [22759])
-        #expect(AtlasFilter(seriesID: "hanasaku-iroha").search(index.works, query: "").map(\.id) == [22759])
+        #expect(AtlasFilter().search(index.works, query: "").count == 2)
         #expect(AtlasFilter(workID: 49892).search(index.works, query: "花咲くいろは").map(\.id) == [49892])
     }
 
@@ -93,7 +93,9 @@ struct AtlasCatalogueTests {
         try corrupt.write(to: cacheFile)
         let recovered = AtlasCatalogueStore(directory: fixture.cache, bundledIndexURL: fixture.index)
         #expect(try await recovered.loadIndex()?.modified == 2)
-        #expect(try Data(contentsOf: cacheFile) == corrupt)
+        #expect(try Data(contentsOf: cacheFile) != corrupt)
+        let withoutBundle = AtlasCatalogueStore(directory: fixture.cache)
+        #expect(try await withoutBundle.loadIndex()?.modified == 2)
     }
 
     @Test func viewportCoversSparseAreasAndShowsMoreAsYouZoom() throws {
@@ -157,7 +159,6 @@ struct AtlasCatalogueTests {
         let excludedWork = try #require(index.works.dropFirst(250).first { !$0.points.isEmpty })
         let excludedPoint = try #require(excludedWork.points.first)
         #expect(try await store.detail(for: excludedPoint.id) == nil)
-        #expect(AtlasSeries.all.reduce(0) { $0 + $1.workIDs.intersection(index.worksByID.keys).count } == 6)
         let japan = MKMapPoint(CLLocationCoordinate2D(latitude: 36.5, longitude: 137))
         let viewport = AtlasViewport(rect: MKMapRect(x: japan.x - 3_000_000, y: japan.y - 3_000_000,
                                                      width: 6_000_000, height: 6_000_000), cameraDistance: 500_000)

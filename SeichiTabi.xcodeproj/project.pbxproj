@@ -400,7 +400,6 @@
 				DEVELOPMENT_TEAM = FWRG9Z6BPZ;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "Config/SeichiTabi-Info.plist";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -413,8 +412,6 @@
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.Vincent.produce.SeichiTabi;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SEICHITABI_VALHALLA_MATRIX_URL = "https://valhalla1.openstreetmap.de/sources_to_targets";
-				SEICHITABI_VALHALLA_ROUTE_URL = "https://valhalla1.openstreetmap.de/route";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
@@ -440,7 +437,6 @@
 					AtlasLocalMedia.bundle,
 				);
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "Config/SeichiTabi-Info.plist";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -453,8 +449,6 @@
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.Vincent.produce.SeichiTabi;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SEICHITABI_VALHALLA_MATRIX_URL = "";
-				SEICHITABI_VALHALLA_ROUTE_URL = "";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;

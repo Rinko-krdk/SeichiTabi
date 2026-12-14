@@ -1,9 +1,14 @@
+import CoreGraphics
+import SwiftData
 import SwiftUI
 
 struct AtlasBrowseView: View {
     @Environment(\.dismiss) private var dismiss
     @Bindable var model: AtlasViewModel
-    let showOnMap: (AtlasPoint) -> Void
+    @Query(sort: \SavedPlace.name) private var savedPlaces: [SavedPlace]
+    var title = "Browse Atlas"
+    var showsDoneButton = true
+    var showOnMap: ((AtlasPoint) -> Void)? = nil
     let showWorkOnMap: (AtlasWork) -> Void
 
     @State private var query = ""
@@ -32,8 +37,8 @@ struct AtlasBrowseView: View {
                 if favoritesOnly {
                     favoriteLocations
                 } else if let index = model.index {
-                    filters
-                    let results = AtlasFilter(seriesID: model.filter.seriesID).search(index.works, query: query)
+                    if model.filter.workID != nil { filters }
+                    let results = AtlasFilter().search(index.works, query: query)
                     Section("Works") {
                         if results.isEmpty {
                             Text("No matching works").foregroundStyle(.secondary)
@@ -42,13 +47,16 @@ struct AtlasBrowseView: View {
                             NavigationLink {
                                 workDetail(work)
                             } label: {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(work.title)
-                                    if let title = work.localizedTitle, title != work.title {
-                                        Text(title).font(.subheadline).foregroundStyle(.secondary)
+                                HStack(spacing: 12) {
+                                    workCover(work)
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(work.title)
+                                        if let title = work.localizedTitle, title != work.title {
+                                            Text(title).font(.subheadline).foregroundStyle(.secondary)
+                                        }
+                                        Text("\(work.points.count) locations")
+                                            .font(.caption).foregroundStyle(.secondary)
                                     }
-                                    Text("\(work.points.count) locations")
-                                        .font(.caption).foregroundStyle(.secondary)
                                 }
                             }
                         }
@@ -57,11 +65,14 @@ struct AtlasBrowseView: View {
                     ProgressView("Loading catalogue")
                 }
             }
-            .searchable(text: $query, prompt: "Work or series")
-            .navigationTitle("Browse Atlas")
+            .searchable(text: $query, prompt: "Search works")
+            .navigationTitle(title)
+            .task { await model.loadIndex() }
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                if showsDoneButton {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
+                    }
                 }
             }
         }
@@ -69,15 +80,6 @@ struct AtlasBrowseView: View {
 
     private var filters: some View {
         Section("Map Filters") {
-            Picker("Series", selection: Binding(
-                get: { model.filter.seriesID },
-                set: { series in model.filter = AtlasFilter(seriesID: series) }
-            )) {
-                Text("All Series").tag(nil as String?)
-                ForEach(AtlasSeries.all) { series in
-                    Text(series.title).tag(Optional(series.id))
-                }
-            }
             if let workID = model.filter.workID, let work = model.index?.worksByID[workID] {
                 LabeledContent("Work", value: work.title)
                 Button("Clear Work Filter") { model.filter.workID = nil }
@@ -86,23 +88,25 @@ struct AtlasBrowseView: View {
     }
 
     private var favoriteLocations: some View {
-        let saved = model.favorites.locations.filter { location in
-            query.isEmpty || location.title.localizedStandardContains(query)
-                || location.workTitle.localizedStandardContains(query)
+        let saved = savedPlaces.filter { place in
+            place.isFavorite
+                && (query.isEmpty
+                    || place.name.localizedStandardContains(query)
+                    || (place.sourceAnimeTitle?.localizedStandardContains(query) ?? false))
         }
         return Section("Favorites") {
-            if let error = model.favorites.readError {
-                Text(error).foregroundStyle(.secondary)
-            } else if saved.isEmpty {
-                Text("No favorite locations").foregroundStyle(.secondary)
+            if saved.isEmpty {
+                Text("No favorite places").foregroundStyle(.secondary)
             }
-            ForEach(saved) { location in
+            ForEach(saved) { place in
                 NavigationLink {
-                    AtlasSpotDetailView(point: location.point, model: model, showOnMap: showOnMap)
+                    PlaceDetailView(place: place)
                 } label: {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(location.title)
-                        Text(location.workTitle).font(.subheadline).foregroundStyle(.secondary)
+                        Text(place.name)
+                        if let work = place.sourceAnimeTitle, !work.isEmpty {
+                            Text(work).font(.subheadline).foregroundStyle(.secondary)
+                        }
                     }
                 }
             }
@@ -123,16 +127,71 @@ struct AtlasBrowseView: View {
                     NavigationLink {
                         AtlasSpotDetailView(point: point, model: model, showOnMap: showOnMap)
                     } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(point.id.pointID)
-                            Text(point.coordinate.atlasLabel).font(.caption).foregroundStyle(.secondary)
-                        }
+                        AtlasBrowsePointRow(point: point, model: model,
+                                            savedName: savedPlaces.first { $0.atlasKey == point.id }?.name)
                     }
                 }
             }
         }
         .navigationTitle(work.title)
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder
+    private func workCover(_ work: AtlasWork) -> some View {
+        AtlasWorkCover(workID: work.id, media: model.media, covers: model.covers)
+    }
+}
+
+private struct AtlasBrowsePointRow: View {
+    let point: AtlasPoint
+    let model: AtlasViewModel
+    let savedName: String?
+    @State private var detailName: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(savedName ?? detailName ?? point.id.pointID)
+            Text(point.coordinate.atlasLabel).font(.caption).foregroundStyle(.secondary)
+        }
+        .task(id: model.detailRevision) {
+            if let detail = try? await model.store.detail(for: point.id) {
+                detailName = [detail.name, detail.localizedName]
+                    .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .first { !$0.isEmpty }
+            }
+        }
+    }
+}
+
+private struct AtlasWorkCover: View {
+    let workID: Int
+    let media: AtlasLocalMedia
+    let covers: AtlasWorkCovers?
+    @State private var image: CGImage?
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(decorative: image, scale: 1)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                Image(systemName: "film")
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: 44, height: 60)
+        .background(Color(.secondarySystemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .task(id: workID) {
+            if let local = await media.icons(for: [workID])[workID] {
+                image = local.image
+                return
+            }
+            image = await covers?.cover(for: workID)
+        }
     }
 }
 

@@ -1,73 +1,39 @@
-//
-//  PreviewSampleData.swift
-//  SeichiTabi
-//
-//  Created by Rinko  on 2026/7/7.
-//
-
 import SwiftUI
 import SwiftData
 
 @MainActor
-class PreviewSampleData {
-    static func makeVisitLogSample(hasLogs: Bool) -> (container: ModelContainer, spot: PilgrimageSpot) {
-        do {
-            let container = try ModelContainer(
-                for: PilgrimagePlan.self, PilgrimageSpot.self, VisitLog.self,
-                configurations: ModelConfiguration(isStoredInMemoryOnly: true)
-            )
-            let spot = PilgrimageSpot(
-                name: "池袋站", address: "Tokyo · Toshima",
-                latitude: 35.7295, longitude: 139.7109, isVisited: true
-            )
-            let context = container.mainContext
-            context.insert(spot)
-            if hasLogs {
-                let date = Date(timeIntervalSince1970: 1_780_000_000)
-                let logs = [
-                    VisitLog(date: date.addingTimeInterval(-86400), spot: spot),
-                    VisitLog(date: date, spot: spot),
-                    VisitLog(date: date, spot: spot),
-                    VisitLog(date: date.addingTimeInterval(-172800), spot: spot),
-                    VisitLog(date: date.addingTimeInterval(-259200), spot: spot)
-                ]
-                for log in logs {
-                    context.insert(log)
-                    if !spot.visitLogs.contains(where: { $0 === log }) {
-                        spot.visitLogs.append(log)
-                    }
-                }
-            }
-            try context.save()
-            return (container, spot)
-        } catch {
-            fatalError("Failed to create visit log preview: \(error.localizedDescription)")
-        }
-    }
-
-    // A completely isolated in-memory container that wipes out every time the preview restarts
+enum PreviewSampleData {
     static let container: ModelContainer = {
         do {
-            let config = ModelConfiguration(isStoredInMemoryOnly: true)
             let container = try ModelContainer(
-                for: PilgrimagePlan.self,
-                PilgrimageSpot.self,
-                configurations: config
+                for: Guide.self, GuidePlace.self, SavedPlace.self, VisitLog.self,
+                configurations: ModelConfiguration(isStoredInMemoryOnly: true)
             )
-            
-            // ─── Injecting Dummy Cards for Debugging ───
             let context = container.mainContext
-            
-            let dummyspot1 = PilgrimageSpot(name: "丰岛区", address: "toshima", latitude: 35.7295, longitude: 139.7109, isFavorite: true, isVisited: true)
-            let dummy1 = PilgrimagePlan(animeTitle: "BanG Dream! MyGO!!!!!", destination: "东京 · 丰岛区", date: Date().addingTimeInterval(86400 * 10), note: "note", isCompleted: false)
-            let dummy2 = PilgrimagePlan(animeTitle: "Love Live! Sunshine!!", destination: "静冈 · 沼津内浦", date: Date().addingTimeInterval(-86400 * 5), note: "note", isCompleted: true)
-            let dummy3 = PilgrimagePlan(animeTitle: "灌篮高手", destination: "神奈川 · 镰仓高校", date: Date().addingTimeInterval(-86400 * 100), note: "note", isCompleted: true)
-            dummy1.spots.insert(dummyspot1, at: 0)
-            
-            context.insert(dummy1)
-            context.insert(dummy2)
-            context.insert(dummy3)
-            
+            let station = SavedPlace(
+                name: "池袋站", address: "Tokyo · Toshima",
+                latitude: 35.7295, longitude: 139.7109,
+                isFavorite: true,
+                anitabiBangumiID: 22759, anitabiPointID: "sample", sourceAnimeTitle: "花咲くいろは"
+            )
+            let school = SavedPlace(
+                name: "学校前", address: "Toyama",
+                latitude: 36.7, longitude: 137.2,
+                sourceAnimeTitle: "花咲くいろは"
+            )
+            context.insert(station)
+            context.insert(school)
+            context.insert(VisitLog(date: .now, place: station))
+
+            let guide = Guide(name: "花咲くいろは", note: "Weekend walk")
+            context.insert(guide)
+            for (index, place) in [station, school].enumerated() {
+                let entry = GuidePlace(guide: guide, place: place, position: index)
+                context.insert(entry)
+                guide.entries.append(entry)
+                place.guideEntries.append(entry)
+            }
+            try context.save()
             return container
         } catch {
             fatalError("Failed to create preview container: \(error.localizedDescription)")

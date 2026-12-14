@@ -1,4 +1,5 @@
 import MapKit
+import SwiftData
 import SwiftUI
 
 struct AtlasSpotDetailView: View {
@@ -7,19 +8,29 @@ struct AtlasSpotDetailView: View {
     var showOnMap: ((AtlasPoint) -> Void)?
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.modelContext) private var modelContext
+    @Query private var savedPlaces: [SavedPlace]
     @State private var place = AtlasPlaceDetailModel()
     @State private var actionError: String?
     @State private var showsMetadata = false
+    @State private var showAddToGuide = false
+
+    private var savedPlace: SavedPlace? {
+        savedPlaces.first { $0.atlasKey == point.id }
+    }
+
+    private var isFavorite: Bool { savedPlace?.isFavorite ?? false }
+    private var isVisited: Bool { savedPlace?.isVisited ?? false }
 
     private var title: String {
-        place.detail?.name ?? place.detail?.localizedName ?? place.publicTitle
-            ?? model.favorites.locations.first(where: { $0.id == point.id })?.title
+        (savedPlace?.name == String(localized: "Pilgrimage Location") ? nil : savedPlace?.name)
+            ?? place.detail?.name ?? place.detail?.localizedName ?? place.publicTitle
             ?? String(localized: "Pilgrimage Location")
     }
 
     private var workTitle: String {
         model.index?.worksByID[point.id.bangumiID]?.title
-            ?? model.favorites.locations.first(where: { $0.id == point.id })?.workTitle
+            ?? savedPlace?.sourceAnimeTitle
             ?? String(localized: "Unknown Work")
     }
 
@@ -52,6 +63,16 @@ struct AtlasSpotDetailView: View {
                     }
                 }
 
+                if let savedPlace {
+                    NavigationLink {
+                        PlaceDetailView(place: savedPlace)
+                    } label: {
+                        Label("My Place Details", systemImage: "person.crop.rectangle")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .buttonStyle(.bordered)
+                }
+
                 nearby
                 metadata
             }
@@ -64,7 +85,17 @@ struct AtlasSpotDetailView: View {
         .background(Color(.systemGroupedBackground))
         .navigationBarTitleDisplayMode(.inline)
         .navigationTitle("")
-        .task(id: model.detailRevision) { await place.load(point: point, atlas: model) }
+        .task(id: model.detailRevision) {
+            await place.load(point: point, atlas: model)
+            guard !Task.isCancelled, savedPlace != nil else { return }
+            do {
+                _ = try SavedPlaceService().savedPlace(for: point, title: title,
+                                                       workTitle: workTitle, snapshot: place.snapshot,
+                                                       in: modelContext)
+            } catch {
+                actionError = String(localized: "The place details could not be saved. Please try again.")
+            }
+        }
         .alert("Could Not Complete Action", isPresented: Binding(
             get: { actionError != nil },
             set: { if !$0 { actionError = nil } }
@@ -72,6 +103,9 @@ struct AtlasSpotDetailView: View {
             Button("OK") { actionError = nil }
         } message: {
             Text(actionError ?? "")
+        }
+        .sheet(isPresented: $showAddToGuide) {
+            AddToGuideView(point: point, title: title, workTitle: workTitle, snapshot: place.snapshot)
         }
     }
 
@@ -150,18 +184,47 @@ struct AtlasSpotDetailView: View {
             .buttonStyle(.borderedProminent)
 
             Button {
-                do { try model.favorites.toggle(point, title: title, workTitle: workTitle) }
-                catch { actionError = String(localized: "Your favorite could not be saved. Please try again.") }
+                do {
+                    _ = try SavedPlaceService().toggleFavorite(
+                        for: point, title: title, workTitle: workTitle,
+                        snapshot: place.snapshot, in: modelContext
+                    )
+                } catch {
+                    actionError = String(localized: "Your favorite could not be saved. Please try again.")
+                }
             } label: {
-                Label(model.favorites.contains(point.id) ? "Saved" : "Favorite",
-                      systemImage: model.favorites.contains(point.id) ? "heart.fill" : "heart")
+                Label(isFavorite ? "Saved" : "Favorite",
+                      systemImage: isFavorite ? "heart.fill" : "heart")
                     .frame(maxWidth: .infinity, minHeight: 36)
             }
             .buttonStyle(.bordered)
-            .accessibilityValue(model.favorites.contains(point.id) ? "Saved" : "Not saved")
+            .accessibilityValue(isFavorite ? "Saved" : "Not saved")
+
+            Menu {
+                Button("Add to Guide", systemImage: "text.badge.plus") { showAddToGuide = true }
+                Button("Mark as Visited", systemImage: "checkmark.circle") { markVisited() }
+                    .disabled(isVisited)
+            } label: {
+                Label("More", systemImage: "ellipsis.circle")
+                    .labelStyle(.iconOnly)
+                    .frame(minWidth: 36, minHeight: 36)
+            }
+            .buttonStyle(.bordered)
+            .accessibilityLabel("More Actions")
         }
         .controlSize(.large)
         .buttonBorderShape(.roundedRectangle(radius: 14))
+    }
+
+    private func markVisited() {
+        do {
+            _ = try SavedPlaceService().markVisited(
+                for: point, title: title, workTitle: workTitle,
+                snapshot: place.snapshot, in: modelContext
+            )
+        } catch {
+            actionError = String(localized: "This visit could not be saved. Please try again.")
+        }
     }
 
     private var imageAttribution: some View {

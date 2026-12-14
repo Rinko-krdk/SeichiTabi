@@ -1,5 +1,6 @@
 import CoreGraphics
 import MapKit
+import SwiftData
 import SwiftUI
 
 struct AtlasMapView: View {
@@ -26,9 +27,12 @@ struct AtlasMapView: View {
         span: MKCoordinateSpan(latitudeDelta: 9, longitudeDelta: 12)
     )
 
+    let model: AtlasViewModel
+    @Binding var requestedWorkID: Int?
+
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(AppPreferences.mapStyleKey) private var preferredMapStyle: PreferredMapStyle = .standard
-    @State private var model = AtlasViewModel()
+    @Query private var savedPlaces: [SavedPlace]
     @State private var position: MapCameraPosition = .region(initialRegion)
     @State private var viewport = initialViewport
     @State private var visiblePoints: [AtlasPoint] = []
@@ -72,6 +76,20 @@ struct AtlasMapView: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { Task { await model.start() } }
         }
+        .onChange(of: requestedWorkID, initial: true) { _, workID in
+            guard let workID else { return }
+            requestedWorkID = nil
+            focusedPoint = nil
+            model.filter.workID = workID
+            if let work = model.index?.worksByID[workID] {
+                frame(work.points)
+            }
+        }
+        .onChange(of: model.index?.revision) { _, _ in
+            guard let workID = model.filter.workID,
+                  let work = model.index?.worksByID[workID] else { return }
+            frame(work.points)
+        }
         .task(id: markerRequest) { await updateMarkers(for: markerRequest) }
         .task(id: visibleWorkIDs) { await loadWorkImages(for: visibleWorkIDs) }
         .sheet(item: $panel) { panel in
@@ -107,7 +125,7 @@ struct AtlasMapView: View {
             }
             .buttonStyle(.borderedProminent)
             .buttonBorderShape(.capsule)
-            .disabled(model.index == nil && model.network == nil && model.favorites.locations.isEmpty)
+            .disabled(model.index == nil && model.network == nil && savedPlaces.isEmpty)
 
             Button {
                 fitFilter()
@@ -139,7 +157,7 @@ struct AtlasMapView: View {
                 statusLabel(Text("The coordinate catalogue is unavailable in this build."))
             }
             #else
-            statusLabel(Text("The local catalogue preview is available in development builds."))
+            statusLabel(Text("No coordinate catalogue is cached on this device."))
             #endif
         } else if visiblePoints.isEmpty {
             statusLabel(Text("No matching markers here. Pan, zoom out, or fit the map."))
@@ -214,8 +232,8 @@ struct AtlasMapView: View {
     private func frame(_ points: [AtlasPoint]) {
         if points.count == 1, let point = points.first {
             focus(on: point)
-        } else if let region = PlanMapLayout.region(for: points.map({
-            PlanMapLayout.Coordinate(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude)
+        } else if let region = PlaceMapLayout.region(for: points.map({
+            PlaceMapLayout.Coordinate(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude)
         })) {
             position = .region(region)
         }

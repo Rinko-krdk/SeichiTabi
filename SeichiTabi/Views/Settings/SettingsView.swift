@@ -10,7 +10,7 @@ struct SettingsView: View {
     @State private var backupDocument: BackupDocument?
     @State private var exporting = false
     @State private var importing = false
-    @State private var pendingBackup: PilgrimageBackup?
+    @State private var pendingBackup: SeichiTabiBackup?
     @State private var confirmRestore = false
     @State private var message: String?
 
@@ -39,7 +39,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Backup & Restore")
                 } footer: {
-                    Text("Includes plans, spots, spot photos and check-in dates. Restore adds missing plans and skips plans already on this device. App preferences stay on this device.")
+                    Text("Includes guides, places, place photos and check-in dates. Restore adds missing guides and skips guides already on this device. App preferences stay on this device.")
                 }
                 Section {
                     Picker("Map Style", selection: $mapStyle) {
@@ -47,11 +47,11 @@ struct SettingsView: View {
                             Text(style.title).tag(style)
                         }
                     }
-                    Toggle("Show Visited Spots", isOn: $showsVisited)
+                    Toggle("Show Visited Places", isOn: $showsVisited)
                 } header: {
                     Text("Maps")
                 } footer: {
-                    Text("Visited spots can be hidden on multi-spot maps. Spot lists, progress and individual spot maps stay available.")
+                    Text("Visited places can be hidden on multi-place maps. Place lists and individual place maps stay available.")
                 }
                 Section("About & Help") {
                     LabeledContent("Version", value: AppInformation.version)
@@ -84,20 +84,16 @@ struct SettingsView: View {
             }
         }
         .confirmationDialog("Restore Backup?", isPresented: $confirmRestore, titleVisibility: .visible, presenting: pendingBackup) { backup in
-            Button("Add Missing Plans") {
+            Button("Add Missing Guides") {
                 do {
                     let result = try BackupService().restore(backup, into: modelContext.container)
-                    message = "Added \(result.added) plans. Skipped \(result.skipped) existing plans."
+                    message = "Added \(result.addedGuides) guides and \(result.addedPlaces) places. Skipped \(result.skippedGuides) existing guides."
                 } catch { message = "Restore failed. No backup data was added.\n\(error.localizedDescription)" }
                 pendingBackup = nil
             }
             Button("Cancel", role: .cancel) { pendingBackup = nil }
         } message: { backup in
-            if backup.version == 1 {
-                Text("This older backup can add \(backup.plans.count) plans and \(backup.spotCount) spots. Old spot notes, camera references and visit records are excluded. Plans already on this device are skipped.")
-            } else {
-                Text("Backup contains \(backup.plans.count) plans, \(backup.spotCount) spots and \(backup.logCount) check-ins. Plans already on this device are skipped.")
-            }
+            Text("Backup contains \(backup.guides.count) guides, \(backup.placeCount) places and \(backup.visitCount) visits. Existing guides are skipped; places and visits are merged by identity.")
         }
         .alert("Backup & Restore", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("OK") { message = nil }
@@ -152,17 +148,17 @@ private enum AppInformation {
 private struct UserGuideView: View {
     var body: some View {
         List {
-            Section("Plan a Trip") {
-                Text("Create a plan in Home, then add spots using an Apple Maps place link or decimal coordinates. Save each form to keep your changes.")
+            Section("Explore") {
+                Text("Atlas opens on the pilgrimage map. Browse all works in Anime, then open a work to see its places or show them on the map.")
             }
-            Section("Spot Check-in") {
-                Text("In Ongoing, tap Check In to record the date and mark a spot visited. Open the spot to see its check-in dates. You can also change Visited in the spot editor independently of its records.")
+            Section("Collection") {
+                Text("Favorites, visited places, guides and custom places live in Collection. Create a guide, then add places from Atlas/Anime, manually or from an Apple Maps link.")
             }
-            Section("Ongoing & History") {
-                Text("Start or resume a plan in Ongoing. Stop returns to Ready without erasing progress. Complete a plan to move it to History; you can reopen it from Plan Detail.")
+            Section("Check-ins") {
+                Text("Open a place and add a visit date, including a past date. Deleting the last visit returns the place to not visited.")
             }
             Section("Back Up Your Data") {
-                Text("Export a backup to Files. It includes spot photos and check-in dates. Restoring an older backup keeps the plans and spots, including their visited status, and excludes retired spot notes, camera references and visit records.")
+                Text("Export a backup to Files. It includes guides, saved places, guide order, notes, favorites, photos and visit dates.")
             }
         }
         .navigationTitle("User Guide")

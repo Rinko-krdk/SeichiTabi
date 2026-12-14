@@ -23,28 +23,24 @@ def main():
     arguments = parser.parse_args()
     repository = Path(__file__).resolve().parents[1]
     sources = [
-        "Services/RoutePlanning/RouteMapLink.swift", "Services/RoutePlanning/ValhallaMatrix.swift", "Services/RoutePlanning/WalkingRouting.swift", "Services/RoutePlanning/WalkingHTTPClient.swift",
-        "Services/RoutePlanning/ValhallaWalkingProvider.swift", "Models/SpatialRouteArrangement.swift", "Services/RoutePlanning/SpatialRoutePlanner.swift", "ViewModels/SpatialRouteModel.swift",
-        "Models/PilgrimagePlan.swift", "Models/PilgrimageSpot.swift", "Models/RoutePlanningSettings.swift",
-        "Models/VisitLog.swift", "Models/PlanStatus.swift", "Models/AnitabiSourceKey.swift", "Models/AnitabiSpotCandidate.swift",
-        "ViewModels/OngoingViewModel.swift", "Services/PlanStatusSaveService.swift",
-        "Services/VisitLogSaveService.swift", "Services/PilgrimageStore.swift", "Services/PlanSaveService.swift", "Utilities/PlanMapLayout.swift",
-        "Utilities/AppProject.swift", "Utilities/EditorAutosave.swift",
-        "Services/PilgrimageDeleteService.swift", "Services/SpotSaveService.swift", "Services/FieldUpdate.swift",
-        "Services/BackupService.swift", "Utilities/SpotCoordinate.swift",
+        "Models/Guide.swift", "Models/GuidePlace.swift", "Models/SavedPlace.swift",
+        "Models/VisitLog.swift", "Models/AnitabiSourceKey.swift",
+        "Services/AppStore.swift", "Services/AtlasFavoritesImporter.swift",
+        "Services/SavedPlaceService.swift", "Services/GuideService.swift", "Services/BackupService.swift",
+        "Services/FieldUpdate.swift", "Services/SpotPhotoEncoding.swift", "Services/AppleMapsLinkService.swift",
+        "Utilities/PlaceMapLayout.swift", "Utilities/SpotCoordinate.swift",
+        "Utilities/EditorAutosave.swift", "Utilities/AppProject.swift",
         "RemoteModels/AnitabiBangumiResponse.swift",
-        "ViewModels/AnitabiSpotPickerViewModel.swift", "Services/AnitabiAPIService.swift",
-        "Services/AppleMapsLinkService.swift", "Services/SpotPhotoEncoding.swift",
         "RemoteModels/AtlasCatalogue.swift", "Services/AtlasCatalogueStore.swift", "Services/AnitabiAtlasClient.swift",
         "Utilities/AtlasViewport.swift", "ViewModels/AtlasViewModel.swift",
-        "Services/AtlasLocalMedia.swift", "Services/AtlasWorkCovers.swift", "Services/AtlasPublicScreenshots.swift", "Utilities/AtlasNearbyLocation.swift", "Services/AtlasFavorites.swift", "Utilities/AtlasPlaceActions.swift",
+        "Services/AtlasLocalMedia.swift", "Services/AtlasWorkCovers.swift", "Services/AtlasPublicScreenshots.swift",
+        "Services/AnitabiAPIService.swift", "Utilities/AtlasNearbyLocation.swift", "Utilities/AtlasPlaceActions.swift",
     ]
     tests = [
-        "SpatialRouteTests.swift", "ValhallaMatrixTests.swift", "RouteMapLinkTests.swift", "WalkingRoutingTests.swift", "OngoingTests.swift", "OngoingMigrationTests.swift", "BackupTests.swift", "VisitDataCleanupTests.swift",
-        "PlanMapLayoutTests.swift", "VisitLogTests.swift", "VisitLogMigrationTests.swift",
-        "PersistenceIntegrityTests.swift", "EditorAutosaveTests.swift", "CoordinateImportTests.swift", "DeletionMigrationTests.swift",
-        "AtlasCatalogueTests.swift", "AtlasPlaceCardTests.swift",
-        "ImportSourceMigrationTests.swift", "AnitabiDetailsTests.swift", "AttributionMigrationTests.swift", "SpotNoteMigrationTests.swift", "AppleMapsLinkTests.swift", "SpotPhotoTests.swift",
+        "SavedPlaceTests.swift", "GuideTests.swift", "VisitLogTests.swift", "BackupTests.swift",
+        "AtlasFavoritesImportTests.swift", "AtlasCatalogueTests.swift", "AtlasPlaceCardTests.swift",
+        "AppleMapsLinkTests.swift", "CoordinateImportTests.swift", "EditorAutosaveTests.swift",
+        "PlaceMapLayoutTests.swift", "SpotPhotoTests.swift", "AnitabiDetailsTests.swift",
     ]
     with tempfile.TemporaryDirectory(prefix="SeichiTabiHostChecks-") as directory:
         workspace = Path(directory)

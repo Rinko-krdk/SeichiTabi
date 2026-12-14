@@ -13,23 +13,6 @@ nonisolated struct AtlasWork: Identifiable, Sendable {
     let points: [AtlasPoint]
 }
 
-nonisolated struct AtlasSeries: Identifiable, Sendable {
-    let id: String
-    let title: String
-    let workIDs: Set<Int>
-
-    // Curated Bangumi IDs that also exist in the local Anitabi sample.
-    static let all: [Self] = [
-        .init(id: "hanasaku-iroha", title: "花咲くいろは", workIDs: [22759]),
-        .init(id: "love-live-sunshine", title: "ラブライブ！サンシャイン!!", workIDs: [165553, 210272]),
-        .init(id: "yuru-yuri", title: "ゆるゆり", workIDs: [14588, 28900, 99796])
-    ]
-
-    static func containing(workID: Int) -> Self? {
-        all.first { $0.workIDs.contains(workID) }
-    }
-}
-
 nonisolated struct AtlasIndex: Sendable {
     let revision: String
     let modified: Double
@@ -67,13 +50,10 @@ nonisolated struct AtlasSpotDetail: Sendable {
 }
 
 nonisolated struct AtlasFilter: Equatable, Sendable {
-    var seriesID: String?
     var workID: Int?
 
     func matches(_ work: AtlasWork) -> Bool {
-        if let workID, work.id != workID { return false }
-        guard let seriesID else { return true }
-        return AtlasSeries.containing(workID: work.id)?.id == seriesID
+        workID == nil || work.id == workID
     }
 
     func search(_ works: [AtlasWork], query: String) -> [AtlasWork] {
@@ -81,8 +61,7 @@ nonisolated struct AtlasFilter: Equatable, Sendable {
         return works.filter { work in
             guard matches(work) else { return false }
             guard !query.isEmpty else { return true }
-            let series = AtlasSeries.containing(workID: work.id)
-            return [work.title, work.localizedTitle, series?.title].compactMap { $0 }
+            return [work.title, work.localizedTitle].compactMap { $0 }
                 .contains { $0.localizedStandardContains(query) }
         }
     }

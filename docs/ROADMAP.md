@@ -1,51 +1,57 @@
-# SeichiTabi 1.0 roadmap
+# SeichiTabi roadmap
 
-This file tracks current release work and verification gaps. Expected behavior lives in [specs](../specs/README.md) and approved [changes](../changes/README.md). Source and tests establish implementation evidence.
+This file tracks current work and verification gaps. Expected behavior lives in [specs](../specs/README.md), active records in [changes](../changes/README.md), and architecture in [ARCHITECTURE](ARCHITECTURE.md). Source and tests establish implementation evidence.
+
+## Development status
+
+Phase 1 (feature cleanup), Phase 2 (four-tab product restructure) and Phase 3 (data model redesign) are implemented. **Phase 5 is the final active development phase**; it closes the project. Phase 6 is canceled. The app is personal-only: no App Store release or public distribution is planned.
 
 ## Current product
 
-The primary flow is find places → arrange walking groups → review and adjust → check in.
+The primary flow is explore Atlas → open a work in Anime → save places → organize guides → record visits.
 
-- Create and edit plans and spots, including local photos, favorites and visited status.
-- Add spots manually, from Apple Maps place links or through Anitabi single-spot selection.
-- Recommend walking groups for up to ten selected stops, edit and lock groups, save arrangements and open external maps for connections.
-- Start, stop and resume plans, record check-in dates, complete plans and reopen them from History.
-- Export and restore JSON backups, choose appearance and map preferences.
+- Atlas and Anime share the Atlas catalogue and coordinate data. Atlas is the default tab.
+- Collection contains Favorites, Visited, My Guides, All Places and Custom Places.
+- Saved places are independent of guides; one place can belong to several guides.
+- Places keep one local photo, an optional note, favorite state and dated visit records.
+- Guides keep a name, optional note, ordered places and a map.
+- Backups cover guides, places, guide order, notes, favorites, photos and visits.
 
-The developer accepted the spatial planner's iPhone entry switch. Production matrix and route endpoints, attribution, capacity and the public recommendation limit still need confirmation. Release endpoint values are empty. [Planning acceptance](../changes/spatial-pilgrimage-planning/tasks.md)
+The library uses `Guide`, `GuidePlace`, `SavedPlace` and `VisitLog`. `SavedPlace.isVisited` is derived from visit records; favorites use a single `isFavorite` flag. The old plan/status/route models and the UserDefaults Atlas favorites system are removed.
 
-## Atlas prototype
+## Data migration
 
-Atlas can show a bundled local coordinate sample on first launch in a personal Debug build. Debug can display Bangumi covers for visible locations and refresh coordinates through authorized cache-first downloads. Live endpoint and screenshot checks remain pending permission confirmation. The prototype provides local work and series search, viewport-based marker limits and source-attributed spot details. The developer’s iPhone interaction and performance checks are pending. [Prototype acceptance](../changes/map-first-atlas.md)
+The new app opens a new store and leaves the old store untouched. Before first use it copies the old store into `LegacyStoreBackup`. Old guides, spots, photos and visits are not migrated automatically. Atlas favorites are imported once, idempotently. Old v1–v3 plan backups are not supported; the current backup format is `SeichiTabiLibrary` version 1.
 
-The redesigned place card includes a 16:9 hero, Apple Maps navigation, independent Atlas favorites and a weather placeholder. iPhone presentation and action acceptance remain pending. [Place card checks](../changes/atlas-place-card.md)
+## Atlas and Anime
 
-## Release work and verification
+Atlas reads cached coordinates first across build configurations; a personal Debug sample can seed the cache. Release still excludes the sample and static downloader. Debug can display Bangumi covers and refresh coordinates through authorized cache-first downloads. Live endpoint and screenshot checks remain pending permission confirmation. The prototype provides local work search, viewport marker limits and source-attributed place details. Incomplete curated Series filtering was removed. iPhone interaction and performance checks remain developer-run. [Prototype acceptance](../changes/map-first-atlas.md)
 
-- Editor autosave, one-tap check-in and Anitabi single-spot selection are implemented. Their remaining interaction acceptance stays recorded in the corresponding change. [Autosave](../changes/editor-autosave.md) · [Check-in](../changes/spot-check-in-simplification.md) · [Anitabi](../changes/anitabi-spot-selection.md)
-- Developer checks remain for Files export/restore, iOS old-store upgrades, deletion/retry, appearance retention, large text and iPad layouts. Host migration fixtures cover selected historical schemas, including the pre-VisitLog store, without resetting data.
-- The shared scheme compiles app, unit and UI test targets. CI is configured for generic iOS compilation and macOS host tests. Hosted verification remains pending.
-- MIT covers original code, documentation and the existing app icons, as confirmed by the developer. External content and services retain their own terms.
-- Pre-release cleanup removes the hidden camera/comparison, in-app location picker and batch-import chains. Simple sheet/search state lives in its View. Ordinary photos, current imports, storage compatibility and the spatial algorithm remain supported.
+The place card keeps its 16:9 hero, Apple Maps navigation, Favorite, Add to Guide and Mark as Visited actions. Saved places link to personal details. iPhone presentation and action acceptance remain pending. [Place card checks](../changes/atlas-place-card.md)
+
+## Remaining work
+
+- Phase 5 verification: developer device checks for the new store, Atlas favorite import, guide/place/visit flows and backup restore.
+- Confirm the old store backup exists before removing or ignoring any legacy data.
+- Live Atlas catalogue, screenshot and performance checks remain pending.
+- No App Store release, public backend, cloud sync or production data distribution is planned.
+- Collection favorite/guide/visit behavior is implemented; no further collection features are planned.
 
 ## Regression checks
 
-Use the [README commands](../README.md#environment) for host tests and generic iOS compilation. Use the [spatial benchmark](../changes/spatial-pilgrimage-planning/benchmark-results.md) when changing algorithm behavior. UI testing is developer-run.
+Use the [README commands](../README.md#environment) for host tests and generic iOS compilation. UI testing is developer-run.
 
-Cleanup verification on Xcode 27.0 passed 85 host tests across 22 suites and generic iOS build-for-testing. All 180 spatial benchmark configurations matched the checked-in results excluding timing. Simulator/device checks were not run.
+Phase 3 verification on Xcode 27.0 passed **60 host tests across 17 suites** (one local-sample test skipped) and generic iOS Debug build-for-testing. Simulator/device checks were not run.
 
-The host suite covers saves and failure recovery, plan transitions, check-in, coordinates/maps, current import selection, photos, backup, relationships/deletion, selected migrations and routing. The UI target retains a launch check. Coverage percentage is unmeasured.
+Phase 4 changes are implemented in the working tree and await developer iPhone acceptance. Focused host checks passed for Atlas parsing/filtering/cache, saved-place identity and snapshots, favorite import, Guide ordering and legacy backup retry/integrity. Generic iOS Debug build-for-testing passed. No Simulator or device interaction was run by the agent.
+
+The host suite covers place identity/deduplication, multi-guide membership, guide deletion, place deletion, visit derivation, coordinates/maps, photo persistence, Atlas favorite import, backup round-trips and failure rollback.
 
 ## Compatibility and known limits
 
-- Legacy invalid coordinates remain stored for correction and are excluded from maps.
-- Visited status is independently editable and may differ from check-in dates.
-- Startup clears retired spot notes, camera references and pre-upgrade visit records once. Ordinary photos and visited flags survive. This behavior needs explicit upgrade communication.
-- Route arrangements and anchors persist. Supplier costs and geometry are session data. Legacy timing fields remain readable for backup/store compatibility.
-- Live provider quality, offline images and complete historical iOS upgrade coverage remain unverified.
-
-## Later work and history
-
-Multi-day planning, user location, notifications, cloud sync and social features remain future candidates.
-
-Retired timetable experiments and earlier camera/import milestones are indexed in [history](../changes/archive/route-planning-history.md). They describe earlier behavior and verification.
+- The old SwiftData store is retained on disk but not migrated. The new store starts with the imported Atlas favorites only.
+- Old v1–v3 backups are not importable.
+- One local photo per saved place; place notes and guide notes are independent.
+- Deleting a guide never deletes saved places or visits.
+- Atlas catalogue data remains external; only per-place snapshots are stored.
+- Live Atlas provider quality, offline images and complete historical upgrade coverage are not verified.

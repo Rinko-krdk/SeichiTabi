@@ -2,7 +2,7 @@
 //  ContentView.swift
 //  SeichiTabi
 //
-//  Created by Rinko  on 2026/6/9.
+//  Created by Rinko on 2026/6/9.
 //
 
 import SwiftUI
@@ -10,39 +10,40 @@ import SwiftData
 
 struct ContentView: View {
     enum Tab {
-        case atlas, home, ongoing, history, settings
+        case atlas, anime, collection, settings
     }
-    
+
     @State private var selection: Tab = .atlas
+    @State private var atlas = AtlasViewModel()
+    @State private var requestedWorkID: Int?
     @AppStorage(AppAppearance.storageKey) private var appearance: AppAppearance = .system
 
     var body: some View {
         TabView(selection: $selection) {
-            AtlasMapView()
+            AtlasMapView(model: atlas, requestedWorkID: $requestedWorkID)
                 .tabItem {
                     Label("Atlas", systemImage: "map")
                 }
                 .tag(Tab.atlas)
 
-            HomeView()
-                .tabItem {
-                    Label("Home", systemImage: "map.fill")
-                }
-                .tag(Tab.home)
+            AnimeView(model: atlas) { work in
+                requestedWorkID = work.id
+                selection = .atlas
+            }
+            .tabItem {
+                Label("Anime", systemImage: "books.vertical")
+            }
+            .tag(Tab.anime)
 
-            OngoingView()
+            CollectionView()
                 .tabItem {
-                    Label("Ongoing", systemImage: "arcade.stick")
+                    Label("Collection", systemImage: "bookmark")
                 }
-                .tag(Tab.ongoing)
-            HistoryView()
-                .tabItem {
-                    Label("History", systemImage: "books.vertical.fill")
-                }
-                .tag(Tab.history)
+                .tag(Tab.collection)
+
             SettingsView()
                 .tabItem {
-                    Label("Settings", systemImage: "gearshape.fill")
+                    Label("Settings", systemImage: "gearshape")
                 }
                 .tag(Tab.settings)
         }
@@ -52,9 +53,8 @@ struct ContentView: View {
 }
 
 // MARK: - ContentView Preview
+
 #Preview {
     ContentView()
-        // Injecting the dummy container here provides database Wi-Fi
-        // to all its children tabs
         .modelContainer(PreviewSampleData.container)
 }

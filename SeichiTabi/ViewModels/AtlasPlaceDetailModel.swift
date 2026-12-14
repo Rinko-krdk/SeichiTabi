@@ -21,6 +21,7 @@ final class AtlasPlaceDetailModel {
     private(set) var workIcon: AtlasArtwork?
     private(set) var credit: String?
     private(set) var imageSource: String?
+    private(set) var referenceImageURL: URL?
     private(set) var sourceURL: URL?
     private(set) var contributor: String?
     private(set) var detailError: String?
@@ -28,14 +29,19 @@ final class AtlasPlaceDetailModel {
     private(set) var nearbyNames: [AnitabiSourceKey: String] = [:]
     let weather = WeatherState.unavailable
     private var hasLoadedImage = false
+    private var attemptedImageReference: String?
+
+    var snapshot: AtlasPlaceSnapshot {
+        AtlasPlaceSnapshot(imageURL: referenceImageURL,
+                           origin: credit ?? detail?.credit ?? imageSource,
+                           originURL: sourceURL ?? detail?.sourceLink)
+    }
 
     func load(point: AtlasPoint, atlas: AtlasViewModel) async {
         do { detail = try await atlas.store.detail(for: point.id) }
         catch { detailError = error.localizedDescription }
         guard !Task.isCancelled else { return }
         workIcon = await atlas.media.icons(for: [point.id.bangumiID])[point.id.bangumiID]
-        if !hasLoadedImage { await loadImage(point: point, atlas: atlas) }
-        guard !Task.isCancelled else { return }
         if let work = atlas.index?.worksByID[point.id.bangumiID] {
             nearby = AtlasNearbyLocation.nearest(to: point, in: work)
         }
@@ -47,17 +53,25 @@ final class AtlasPlaceDetailModel {
             }
         }
         if !Task.isCancelled { nearbyNames = names }
+        guard !Task.isCancelled else { return }
+        if !hasLoadedImage || (detail?.imageReference != nil
+            && detail?.imageReference != attemptedImageReference) {
+            await loadImage(point: point, atlas: atlas)
+        }
     }
 
     func loadImage(point: AtlasPoint, atlas: AtlasViewModel) async {
         imageState = .loading
+        attemptedImageReference = detail?.imageReference
         do {
             if let local = await atlas.media.screenshot(for: point.id) {
                 try Task.checkCancellation()
+                referenceImageURL = nil
                 credit = local.credit
                 imageSource = local.source
                 imageState = .available(UIImage(cgImage: local.image))
             } else if let detail, let network = atlas.network, network.screenshotURL(for: detail) != nil {
+                referenceImageURL = network.screenshotURL(for: detail)
                 credit = detail.credit
                 contributor = detail.contributorID
                 sourceURL = detail.sourceLink
@@ -67,6 +81,7 @@ final class AtlasPlaceDetailModel {
                       let reference = try await service.reference(for: point.id) {
                 try Task.checkCancellation()
                 publicTitle = reference.title
+                referenceImageURL = reference.imageURL
                 credit = reference.credit
                 sourceURL = reference.sourceURL
                 imageSource = "Anitabi"

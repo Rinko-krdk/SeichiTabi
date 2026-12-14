@@ -20,14 +20,14 @@ struct SeichiTabiApp: App {
                     ContentView().modelContainer(container)
                 } else if let loadError {
                     ContentUnavailableView {
-                        Label("Couldn't Open Your Plans", systemImage: "externaldrive.badge.exclamationmark")
+                        Label("Couldn't Open Your Library", systemImage: "externaldrive.badge.exclamationmark")
                     } description: {
                         Text(loadError)
                     } actions: {
                         Button("Retry", action: openStore)
                     }
                 } else {
-                    ProgressView("Opening Plans…")
+                    ProgressView("Opening Library…")
                 }
             }
             .task {
@@ -38,7 +38,7 @@ struct SeichiTabiApp: App {
 
     private func openStore() {
         do {
-            container = try PilgrimageStore.open()
+            container = try AppStore.open()
             loadError = nil
         } catch {
             loadError = error.localizedDescription

@@ -3,7 +3,6 @@ import Observation
 
 @Observable
 final class AtlasViewModel {
-    let favorites = AtlasFavorites()
     let store: AtlasCatalogueStore
     let network: AnitabiAtlasClient?
     let media = AtlasLocalMedia.local()

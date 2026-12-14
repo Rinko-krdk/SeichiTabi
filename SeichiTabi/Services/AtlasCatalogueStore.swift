@@ -51,12 +51,12 @@ actor AtlasCatalogueStore {
     }
 
     nonisolated static func local() -> AtlasCatalogueStore {
-        #if DEBUG
         let directory = URL.cachesDirectory.appendingPathComponent("AtlasCatalogue", isDirectory: true)
+        #if DEBUG
         let bundledIndexURL = Bundle.main.url(forResource: "atlas-local-index", withExtension: "json")
         return AtlasCatalogueStore(directory: directory, bundledIndexURL: bundledIndexURL)
         #else
-        return AtlasCatalogueStore(directory: nil)
+        return AtlasCatalogueStore(directory: directory)
         #endif
     }
 
@@ -73,7 +73,12 @@ actor AtlasCatalogueStore {
         }
 
         guard let bundledIndexURL else { return nil }
-        let parsed = try Self.parseIndex(Data(contentsOf: bundledIndexURL))
+        let data = try Data(contentsOf: bundledIndexURL)
+        let parsed = try Self.parseIndex(data)
+        if let directory {
+            // A personal Debug install can seed the same local cache used by later build configurations.
+            try? saveIndex(data, parsed: parsed, in: directory)
+        }
         index = parsed
         return parsed
     }
