@@ -1,9 +1,7 @@
 import CoreGraphics
 import SwiftUI
 
-/// Localized work-cover thumbnail reused by Atlas browse and the home work
-/// search. It uses the existing `AtlasLocalMedia` icons and shared
-/// `AtlasWorkCovers` cache and never downloads on its own.
+/// Anime and Atlas search share local artwork and the work-cover cache.
 struct WorkCoverIcon: View {
     let workID: Int
     let media: AtlasLocalMedia

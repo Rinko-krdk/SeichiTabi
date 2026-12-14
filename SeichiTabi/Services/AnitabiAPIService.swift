@@ -16,12 +16,12 @@ enum AnitabiAPIError: LocalizedError {
 final class AnitabiAPIService {
     private let baseURL = URL(string: "https://api.anitabi.cn")!
 
-    func fetchDetails(subjectID: Int, onlyWithImages: Bool = false) async throws -> [AnitabiDetailPoint] {
+    func fetchScreenshotDetails(subjectID: Int) async throws -> [AnitabiDetailPoint] {
         var components = URLComponents(
             url: baseURL.appendingPathComponent("bangumi/\(subjectID)/points/detail"),
             resolvingAgainstBaseURL: false
         )
-        if onlyWithImages { components?.queryItems = [URLQueryItem(name: "haveImage", value: "true")] }
+        components?.queryItems = [URLQueryItem(name: "haveImage", value: "true")]
         guard let url = components?.url else { throw AnitabiAPIError.invalidURL }
         var request = URLRequest(url: url, timeoutInterval: 15)
         request.setValue(AppProject.userAgent, forHTTPHeaderField: "User-Agent")

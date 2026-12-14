@@ -30,10 +30,6 @@ nonisolated enum PlaceMapLayout {
         )
     }
 
-    static func markerSymbol(isVisited: Bool) -> String {
-        isVisited ? "checkmark" : "mappin"
-    }
-
     @MainActor
     static func visiblePlaces(in places: [SavedPlace], showsVisited: Bool) -> [SavedPlace] {
         places.filter {

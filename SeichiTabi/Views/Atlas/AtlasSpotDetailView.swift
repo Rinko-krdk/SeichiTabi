@@ -5,7 +5,6 @@ import SwiftUI
 struct AtlasSpotDetailView: View {
     let point: AtlasPoint
     let model: AtlasViewModel
-    var showOnMap: ((AtlasPoint) -> Void)?
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.modelContext) private var modelContext
@@ -274,9 +273,6 @@ struct AtlasSpotDetailView: View {
                 }
                 if let url = URL(string: "https://bgm.tv/subject/\(point.id.bangumiID)") {
                     Link("Work on Bangumi", destination: url)
-                }
-                if let showOnMap {
-                    Button("Show on Map", systemImage: "map") { showOnMap(point) }
                 }
                 if let error = place.detailError {
                     Text(error).foregroundStyle(.secondary)

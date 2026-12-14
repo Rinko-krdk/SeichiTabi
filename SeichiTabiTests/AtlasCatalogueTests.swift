@@ -108,21 +108,21 @@ struct AtlasCatalogueTests {
                                         y: center + 500 + Double(row * 1_000), priority: 1))
             }
         }
-        let focused = try point("focus", x: center + 550, y: center + 550, priority: 0)
+        let lowerPriority = try point("lower", x: center + 550, y: center + 550, priority: 0)
         let outside = try point("outside", x: center + 20_000, y: center + 500, priority: 999)
-        let work = AtlasWork(id: 22759, title: "Example", localizedTitle: nil, points: points + [focused, outside])
-        let far = AtlasViewport(rect: rect, cameraDistance: 500_000).markers(in: [work], filter: AtlasFilter(), focused: nil)
-        let close = AtlasViewport(rect: rect, cameraDistance: 5_000).markers(in: [work], filter: AtlasFilter(), focused: focused.id)
+        let work = AtlasWork(id: 22759, title: "Example", localizedTitle: nil, points: points + [lowerPriority, outside])
+        let far = AtlasViewport(rect: rect, cameraDistance: 500_000).markers(in: [work], filter: AtlasFilter())
+        let close = AtlasViewport(rect: rect, cameraDistance: 5_000).markers(in: [work], filter: AtlasFilter())
 
         let filtered = AtlasViewport(rect: rect, cameraDistance: 500_000)
-            .markers(in: [work], filter: AtlasFilter(workID: work.id), focused: nil, display: .hidden)
+            .markers(in: [work], filter: AtlasFilter(workID: work.id), display: .hidden)
         #expect(filtered.map(\.id) == work.points.map(\.id))
         #expect(far.count == 12 && close.count == 96)
         #expect(far.contains { $0.id.pointID.hasPrefix("cell-9-") })
         #expect(!close.contains { $0.id == outside.id })
-        #expect(close.contains { $0.id == focused.id })
+        #expect(!close.contains { $0.id == lowerPriority.id })
         #expect(AtlasViewport(rect: rect, cameraDistance: 5_000)
-            .markers(in: [work], filter: AtlasFilter(workID: 49892), focused: nil).isEmpty)
+            .markers(in: [work], filter: AtlasFilter(workID: 49892)).isEmpty)
     }
 
     @Test func filteredPreviewZoomKeepsItsLevelNearThresholds() {
@@ -168,7 +168,7 @@ struct AtlasCatalogueTests {
 
         let work = AtlasWork(id: 22759, title: "Example", localizedTitle: nil,
                              points: [try point("p", x: mapPoint.x, y: mapPoint.y, priority: 1)])
-        #expect(viewport.markers(in: [work], filter: AtlasFilter(), focused: nil, display: .hidden).isEmpty)
+        #expect(viewport.markers(in: [work], filter: AtlasFilter(), display: .hidden).isEmpty)
     }
 
     @Test func viewportWrapsAcrossTheDateLine() throws {
@@ -180,7 +180,7 @@ struct AtlasCatalogueTests {
         let other = try point("other", x: 5_000, y: equator + 500, priority: 1)
         let work = AtlasWork(id: 22759, title: "Example", localizedTitle: nil, points: [east, west, other])
         let result = AtlasViewport(rect: rect, cameraDistance: 1_000)
-            .markers(in: [work], filter: AtlasFilter(), focused: nil)
+            .markers(in: [work], filter: AtlasFilter())
         #expect(Set(result.map(\.id)) == [east.id, west.id])
     }
 
@@ -196,7 +196,8 @@ struct AtlasCatalogueTests {
         let model = AtlasViewModel(store: store, network: nil)
         await model.start()
         let index = try #require(model.index)
-        #expect(!FileManager.default.fileExists(atPath: fixture.cache.path))
+        let reopened = AtlasCatalogueStore(directory: fixture.cache)
+        #expect(try await reopened.loadIndex()?.revision == index.revision)
         #expect(index.works.count == 1_585)
         #expect(index.pointCount == 54_001)
         let points = index.works.flatMap(\.points)
@@ -211,7 +212,7 @@ struct AtlasCatalogueTests {
         let japan = MKMapPoint(CLLocationCoordinate2D(latitude: 36.5, longitude: 137))
         let viewport = AtlasViewport(rect: MKMapRect(x: japan.x - 3_000_000, y: japan.y - 3_000_000,
                                                      width: 6_000_000, height: 6_000_000), cameraDistance: 500_000)
-        let pins = await store.markers(in: viewport, filter: AtlasFilter(), focused: nil)
+        let pins = await store.markers(in: viewport, filter: AtlasFilter())
         #expect(!pins.isEmpty)
         #expect(pins.count <= 12)
     }
@@ -401,8 +402,7 @@ struct AtlasNetworkTests {
         func detail(_ reference: String, credit: String? = "Example", contributorID: String? = nil,
                     originURL: URL? = nil) -> AtlasSpotDetail {
             AtlasSpotDetail(name: nil, localizedName: nil, episode: nil, timecode: nil, note: nil, credit: credit,
-                           originURL: originURL, contributorID: contributorID, imageReference: reference, catalogueOrigin: primary,
-                           isFolder: false)
+                           originURL: originURL, contributorID: contributorID, imageReference: reference, catalogueOrigin: primary)
         }
         let valid = detail("/images/user/scene.jpg")
         #expect(disabled.screenshotURL(for: valid) == nil)

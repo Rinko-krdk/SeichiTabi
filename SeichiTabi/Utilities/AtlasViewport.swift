@@ -79,7 +79,6 @@ nonisolated struct AtlasViewport: Equatable, Sendable {
     func markers(
         in works: [AtlasWork],
         filter: AtlasFilter,
-        focused: AnitabiSourceKey?,
         display: SpotDisplay = .normal
     ) -> [AtlasPoint] {
         if let id = filter.workID {
@@ -107,7 +106,7 @@ nonisolated struct AtlasViewport: Equatable, Sendable {
 
         let worldWidth = MKMapRect.world.width
         var cells = [AtlasPoint?](repeating: nil, count: columns * rows)
-        for work in works where filter.matches(work) {
+        for work in works {
             for point in work.points {
                 let projected = MKMapPoint(CLLocationCoordinate2D(
                     latitude: point.coordinate.latitude, longitude: point.coordinate.longitude
@@ -121,8 +120,7 @@ nonisolated struct AtlasViewport: Equatable, Sendable {
                 let column = min(columns - 1, Int(dx / width * Double(columns)))
                 let row = min(rows - 1, Int(dy / height * Double(rows)))
                 let cell = row * columns + column
-                if let current = cells[cell], current.id == focused
-                    || (point.id != focused && current.priority >= point.priority) {
+                if let current = cells[cell], current.priority >= point.priority {
                     continue
                 }
                 cells[cell] = point

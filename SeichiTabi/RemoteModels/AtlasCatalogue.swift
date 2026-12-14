@@ -40,7 +40,6 @@ nonisolated struct AtlasSpotDetail: Sendable {
     let contributorID: String?
     let imageReference: String?
     let catalogueOrigin: URL?
-    let isFolder: Bool
 
     var sourceLink: URL? {
         guard let originURL, originURL.scheme?.lowercased() == "https",

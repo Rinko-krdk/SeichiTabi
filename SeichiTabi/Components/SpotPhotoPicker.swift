@@ -39,7 +39,7 @@ struct SpotPhotoPicker: View {
             defer { if loadID == token { isLoading = false } }
             do {
                 guard let data = try await selectedItem.loadTransferable(type: Data.self) else { throw ComparisonImageData.Failure.unreadable }
-                let prepared = try await Task.detached(priority: .userInitiated) { try SpotPhotoEncoding.original(from: data) }.value
+                let prepared = try await Task.detached(priority: .userInitiated) { try ComparisonImageData.validatedOriginal(data) }.value
                 guard loadID == token, !Task.isCancelled else { return }
                 photoData = prepared
             } catch {

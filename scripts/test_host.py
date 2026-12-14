@@ -28,7 +28,7 @@ def main():
         "Services/AppStore.swift", "Services/AtlasFavoritesImporter.swift",
         "Services/SavedPlaceService.swift", "Services/GuideService.swift", "Services/BackupService.swift",
         "Services/VisitCheckInPolicy.swift",
-        "Services/FieldUpdate.swift", "Services/SpotPhotoEncoding.swift", "Services/AppleMapsLinkService.swift",
+        "Services/FieldUpdate.swift", "Services/AppleMapsLinkService.swift",
         "Utilities/PlaceMapLayout.swift", "Utilities/SpotCoordinate.swift",
         "Utilities/EditorAutosave.swift", "Utilities/AppProject.swift",
         "Utilities/MapDirections.swift",

@@ -115,10 +115,6 @@ struct SavedPlaceService {
         return place
     }
 
-    func setFavorite(_ isFavorite: Bool, for place: SavedPlace, in context: ModelContext) throws {
-        try saveField(on: place, at: \.isFavorite, value: isFavorite, in: context, persist: persist)
-    }
-
     @discardableResult
     func checkIn(for point: AtlasPoint, title: String, workTitle: String?,
                  snapshot: AtlasPlaceSnapshot = .init(), location: CLLocation,

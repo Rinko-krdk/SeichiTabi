@@ -13,13 +13,13 @@ struct GuideDetailView: View {
     @State private var confirmDelete = false
     @State private var errorMessage: String?
     @State private var selectedPlace: SavedPlace?
-    @State private var isShowingPlaceDetail = false
 
-    private var entries: [GuidePlace] {
+    private var orderedEntries: [GuidePlace] {
         guide.entries.sorted { $0.position < $1.position }
     }
 
     var body: some View {
+        let entries = orderedEntries
         List {
             Section {
                 Text(guide.name)
@@ -38,18 +38,17 @@ struct GuideDetailView: View {
                     Text("No places in this guide yet.")
                         .foregroundStyle(.secondary)
                 } else {
-                    ForEach(entries) { entry in
+                    ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
                         VStack(spacing: 0) {
                             Button {
                                 selectedPlace = entry.place
-                                isShowingPlaceDetail = true
                             } label: {
                                 SavedPlaceCard(place: entry.place)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            if let next = nextEntry(after: entry) {
-                                PlaceConnectorRow(from: entry.place, to: next.place)
+                            if entries.indices.contains(index + 1) {
+                                PlaceConnectorRow(from: entry.place, to: entries[index + 1].place)
                             }
                         }
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -81,10 +80,8 @@ struct GuideDetailView: View {
             }
         }
         .navigationTitle("Guide")
-        .navigationDestination(isPresented: $isShowingPlaceDetail) {
-            if let selectedPlace {
-                PlaceDetailView(place: selectedPlace)
-            }
+        .navigationDestination(item: $selectedPlace) { place in
+            PlaceDetailView(place: place)
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -133,14 +130,8 @@ struct GuideDetailView: View {
         }
     }
 
-    private func nextEntry(after entry: GuidePlace) -> GuidePlace? {
-        guard let index = entries.firstIndex(where: { $0.id == entry.id }),
-              entries.indices.contains(index + 1) else { return nil }
-        return entries[index + 1]
-    }
-
     private func move(from source: IndexSet, to destination: Int) {
-        var reordered = entries
+        var reordered = orderedEntries
         reordered.move(fromOffsets: source, toOffset: destination)
         do {
             try GuideService().reorder(guide, entries: reordered, in: modelContext)

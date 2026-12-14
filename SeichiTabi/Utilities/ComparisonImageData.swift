@@ -23,10 +23,10 @@ nonisolated enum ComparisonImageData {
         let image: CGImage
     }
 
-    static func validate(_ data: Data) throws {
-        guard CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) != nil else {
-            throw Failure.unreadable
-        }
+    /// Confirm the picker bytes decode, then retain the exact original for storage and export.
+    static func validatedOriginal(_ data: Data) throws -> Data {
+        _ = try makePreview(from: data, maxPixels: 64)
+        return data
     }
 
     static func preview(from data: Data, maxPixels: Int = 2_048) throws -> CGImage {

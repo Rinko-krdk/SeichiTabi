@@ -54,7 +54,7 @@ final class AtlasPublicScreenshots {
     static func preview() -> AtlasPublicScreenshots? {
         #if DEBUG
         let service = AnitabiAPIService()
-        return AtlasPublicScreenshots { try await service.fetchDetails(subjectID: $0, onlyWithImages: true) }
+        return AtlasPublicScreenshots { try await service.fetchScreenshotDetails(subjectID: $0) }
         #else
         return nil
         #endif

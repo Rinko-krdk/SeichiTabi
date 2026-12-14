@@ -215,10 +215,10 @@ actor AtlasCatalogueStore {
         return try? JSONDecoder().decode(type, from: data)
     }
 
-    func markers(in viewport: AtlasViewport, filter: AtlasFilter, focused: AnitabiSourceKey?,
+    func markers(in viewport: AtlasViewport, filter: AtlasFilter,
                  display: AtlasViewport.SpotDisplay = .normal) -> [AtlasPoint] {
         guard let index, !Task.isCancelled else { return [] }
-        return viewport.markers(in: index.works, filter: filter, focused: focused, display: display)
+        return viewport.markers(in: index.works, filter: filter, display: display)
     }
 
     private func detailFile(for index: AtlasIndex) -> URL? {
@@ -300,8 +300,7 @@ actor AtlasCatalogueStore {
                     originURL: text(in: row, at: 12).flatMap(URL.init(string:)),
                     contributorID: label(in: row, at: 5).flatMap { $0 == "0" ? nil : $0 },
                     imageReference: text(in: row, at: 6),
-                    catalogueOrigin: origin,
-                    isFolder: row[3] as? Int == 1
+                    catalogueOrigin: origin
                 )
             }
         }

@@ -47,9 +47,4 @@ struct PlaceMapLayoutTests {
         #expect(region.span.latitudeDelta.isFinite && region.span.longitudeDelta.isFinite)
         #expect(region.span.latitudeDelta <= 180 && region.span.longitudeDelta <= 360)
     }
-
-    @Test func markerSymbolsDistinguishVisitStatus() {
-        #expect(PlaceMapLayout.markerSymbol(isVisited: true) == "checkmark")
-        #expect(PlaceMapLayout.markerSymbol(isVisited: false) == "mappin")
-    }
 }

@@ -70,7 +70,7 @@ extension ComparisonImageDataTests {
         let reference = try Self.jpeg(width: 120, height: 60, orientation: 1)
         let photo = try Self.jpeg(width: 600, height: 4200, orientation: 6,
                                   metadata: [kCGImagePropertyGPSDictionary: [kCGImagePropertyGPSLatitude: 35]])
-        let retained = try SpotPhotoEncoding.original(from: photo)
+        let retained = try ComparisonImageData.validatedOriginal(photo)
         #expect(retained == photo)
         let layout = try ComparisonShareImage.Layout(reference: reference, photo: photo, crop: .init(mode: .original))
         let url = try ComparisonShareImage.write(reference: reference, photo: retained, layout: layout,
@@ -97,7 +97,7 @@ extension ComparisonImageDataTests {
             let data = try #require(hdr
                 ? context.pngRepresentation(of: image, format: .RGBA16, colorSpace: space)
                 : context.heifRepresentation(of: image, format: .RGBA8, colorSpace: space))
-            let original = try SpotPhotoEncoding.original(from: data)
+            let original = try ComparisonImageData.validatedOriginal(data)
             #expect(original == data)
             let layout = try ComparisonShareImage.Layout(reference: data, photo: data, crop: .init())
             let url = try ComparisonShareImage.write(reference: data, photo: data, layout: layout,
@@ -126,7 +126,7 @@ extension ComparisonImageDataTests {
         let source = try ComparisonImageData.Source(data)
         #expect(source.hasGainMap)
         #expect(source.image.contentHeadroom > 1)
-        #expect(try SpotPhotoEncoding.original(from: data) == data)
+        #expect(try ComparisonImageData.validatedOriginal(data) == data)
         let preview = try ComparisonImageData.preview(from: data, maxPixels: 128)
         let reference = try Self.jpeg(width: 256, height: 256, orientation: 1)
         #expect(try !ComparisonImageData.Source(reference).isHDR)

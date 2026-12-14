@@ -3,20 +3,9 @@ import MapKit
 import SwiftUI
 
 struct AtlasMapView: View {
-    private enum Panel: Identifiable {
-        case spot(AtlasPoint)
-
-        var id: String {
-            switch self {
-            case .spot(let point): "spot-\(point.id.bangumiID)-\(point.id.pointID)"
-            }
-        }
-    }
-
     private struct MarkerRequest: Equatable {
         let revision: String?
         let viewport: AtlasViewport
-        let focused: AnitabiSourceKey?
     }
 
     private static let initialRegion = MKCoordinateRegion(
@@ -33,18 +22,12 @@ struct AtlasMapView: View {
     @State private var viewport = initialViewport
     @State private var visiblePoints: [AtlasPoint] = []
     @State private var workImages: [Int: CGImage] = [:]
-    @State private var focusedPoint: AnitabiSourceKey?
     @State private var spotDisplay: AtlasViewport.SpotDisplay = .hidden
-    @State private var panel: Panel?
+    @State private var selectedPoint: AtlasPoint?
     @State private var previewCamera: MapCamera?
     @State private var previewLevel: AtlasViewport.PreviewLevel?
     @State private var displayedImages: Set<AnitabiSourceKey> = []
     @Namespace private var mapScope
-
-    private var selectedPoint: AnitabiSourceKey? {
-        if case .spot(let point) = panel { return point.id }
-        return nil
-    }
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
@@ -71,11 +54,11 @@ struct AtlasMapView: View {
                     if let filteredPoints {
                         AtlasPreviewLayer(points: filteredPoints, model: model, proxy: proxy, camera: previewCamera,
                                           level: currentLevel, displayedImages: $displayedImages,
-                                          selected: selectedPoint, select: { panel = .spot($0) })
+                                          selected: selectedPoint?.id, select: { selectedPoint = $0 })
                     }
                 }
                 .simultaneousGesture(SpatialTapGesture().onEnded { tap in
-                    if let point = tappedSpot(at: tap.location, proxy: proxy) { panel = .spot(point) }
+                    if let point = tappedSpot(at: tap.location, proxy: proxy) { selectedPoint = point }
                 }, isEnabled: model.filter.workID != nil)
         }
         .coordinateSpace(name: "AtlasMap")
@@ -86,7 +69,7 @@ struct AtlasMapView: View {
                 .safeAreaPadding(.bottom, 12)
         }
         .overlay(alignment: .topLeading) {
-            WorkSearch(model: model, onSelectWork: selectWork).padding()
+            WorkSearch(model: model) { frame($0.points) }.padding()
         }
         .overlay(alignment: .bottom) {
             status.padding(.vertical).padding(.horizontal, 64)
@@ -100,7 +83,6 @@ struct AtlasMapView: View {
         .onChange(of: requestedWorkID, initial: true) { _, workID in
             guard let workID else { return }
             requestedWorkID = nil
-            focusedPoint = nil
             model.filter.workID = workID
             if let work = model.index?.worksByID[workID] { frame(work.points) }
         }
@@ -111,21 +93,18 @@ struct AtlasMapView: View {
         }
         .task(id: markerRequest) { await updateMarkers(for: markerRequest) }
         .task(id: visibleWorkIDs) { await loadWorkImages(for: visibleWorkIDs) }
-        .sheet(item: $panel) { panel in
-            switch panel {
-            case .spot(let point):
-                NavigationStack {
-                    AtlasSpotDetailView(point: point, model: model)
-                        .toolbar {
-                            ToolbarItem(placement: .confirmationAction) {
-                                Button("Done") { self.panel = nil }
-                            }
+        .sheet(item: $selectedPoint) { point in
+            NavigationStack {
+                AtlasSpotDetailView(point: point, model: model)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { selectedPoint = nil }
                         }
-                }
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-                .presentationCornerRadius(28)
+                    }
             }
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .presentationCornerRadius(28)
         }
     }
 
@@ -134,7 +113,7 @@ struct AtlasMapView: View {
             ForEach(model.filter.workID == nil ? visiblePoints : []) { point in
                 Annotation("", coordinate: location(of: point), anchor: .center) {
                     Button {
-                        panel = .spot(point)
+                        selectedPoint = point
                     } label: {
                         workMarker(for: point)
                             .frame(width: 32, height: 32)
@@ -180,12 +159,12 @@ struct AtlasMapView: View {
 
     private var filteredPoints: [AtlasPoint]? {
         guard let id = model.filter.workID, let work = model.index?.worksByID[id] else { return nil }
-        return viewport.markers(in: [work], filter: model.filter, focused: nil)
+        return viewport.markers(in: [work], filter: model.filter)
     }
 
     private var markerRequest: MarkerRequest? {
         guard model.filter.workID == nil else { return nil }
-        return MarkerRequest(revision: model.index?.revision, viewport: viewport, focused: focusedPoint)
+        return MarkerRequest(revision: model.index?.revision, viewport: viewport)
     }
 
     @ViewBuilder
@@ -239,7 +218,6 @@ struct AtlasMapView: View {
         let points = await model.store.markers(
             in: request.viewport,
             filter: AtlasFilter(),
-            focused: request.focused,
             display: display
         )
         guard !Task.isCancelled else { return }
@@ -290,32 +268,18 @@ struct AtlasMapView: View {
     }
 
     private func frame(_ points: [AtlasPoint]) {
+        let points = points.filter { $0.coordinate.isValid }
         let coordinates = points.map {
             PlaceMapLayout.Coordinate(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude)
         }
         guard let region = PlaceMapLayout.region(for: coordinates) else { return }
-        if points.filter({ $0.coordinate.isValid }).count == 1,
-           let point = points.first(where: { $0.coordinate.isValid }) {
-            focusedPoint = nil
-            withAnimation(.easeInOut(duration: 0.6)) {
+        withAnimation(.easeInOut(duration: 0.6)) {
+            if points.count == 1, let point = points.first {
                 position = .camera(MapCamera(centerCoordinate: location(of: point), distance: 7_000))
-            }
-        } else {
-            focusedPoint = nil
-            withAnimation(.easeInOut(duration: 0.6)) {
+            } else {
                 position = .region(region)
             }
         }
-    }
-
-    private func selectWork(_ work: AtlasWork) {
-        focusedPoint = nil
-        frame(work.points)
-    }
-
-    private func focus(on point: AtlasPoint) {
-        focusedPoint = point.id
-        position = .camera(MapCamera(centerCoordinate: location(of: point), distance: 500))
     }
 
     private static var initialViewport: AtlasViewport {

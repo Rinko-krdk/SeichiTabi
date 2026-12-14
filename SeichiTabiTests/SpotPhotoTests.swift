@@ -22,13 +22,13 @@ struct SpotPhotoTests {
         let destination = try #require(CGImageDestinationCreateWithData(original, UTType.png.identifier as CFString, 1, nil))
         CGImageDestinationAddImage(destination, image, nil)
         #expect(CGImageDestinationFinalize(destination))
-        let imported = try SpotPhotoEncoding.original(from: original as Data)
+        let imported = try ComparisonImageData.validatedOriginal(original as Data)
         #expect(imported == original as Data)
     }
 
     @Test func unreadableInputIsRejected() {
         #expect(throws: ComparisonImageData.Failure.self) {
-            try SpotPhotoEncoding.original(from: Data([1, 2, 3]))
+            try ComparisonImageData.validatedOriginal(Data([1, 2, 3]))
         }
     }
 
