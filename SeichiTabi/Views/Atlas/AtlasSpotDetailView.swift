@@ -280,7 +280,7 @@ struct AtlasSpotDetailView: View {
                                     .foregroundStyle(.secondary)
                             }
                             Spacer(minLength: 0)
-                            Text(distanceLabel(location.distance))
+                            Text(DistanceText.format(location.distance))
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                             Image(systemName: "chevron.right")
@@ -357,13 +357,5 @@ struct AtlasSpotDetailView: View {
         if !item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking]) {
             actionError = String(localized: "Apple Maps could not be opened.")
         }
-    }
-
-    private func distanceLabel(_ meters: Double) -> String {
-        let distance = meters < 1_000
-            ? Measurement(value: meters, unit: UnitLength.meters)
-            : Measurement(value: meters / 1_000, unit: UnitLength.kilometers)
-        return distance.formatted(.measurement(width: .abbreviated, usage: .asProvided,
-            numberFormatStyle: .number.precision(.fractionLength(0...(meters < 1_000 ? 0 : 1)))))
     }
 }

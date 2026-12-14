@@ -11,7 +11,8 @@ nonisolated enum VisitCheckInError: LocalizedError, Equatable {
         case .invalidLocation: "Your location could not be verified. Try again."
         case .staleLocation: "Your location is out of date. Try again."
         case .inaccurateLocation: "Location accuracy is too low. Move outdoors and try again."
-        case .outsideRange(let distance): "You are \(Int(distance.rounded())) m away. Move within 100 m to check in."
+        case .outsideRange(let distance):
+            "You are \(DistanceText.format(distance)) away. Move within \(DistanceText.format(VisitCheckInPolicy.radiusMeters)) to check in."
         case .visitedToday: "You have already checked in here today."
         case .permissionDenied: "Location access is off. Allow While Using the App in Settings."
         case .permissionRestricted: "Location access is restricted on this device."

@@ -19,11 +19,17 @@ struct SavedPlaceCard: View {
                             .lineLimit(2)
                     }
                 }
-                Spacer()
-                if place.isFavorite {
-                    Image(systemName: "star.fill")
-                        .font(.subheadline)
-                        .foregroundStyle(.yellow)
+                Spacer(minLength: 8)
+                HStack(alignment: .top, spacing: 6) {
+                    if place.isFavorite {
+                        Image(systemName: "star.fill")
+                            .font(.subheadline)
+                            .foregroundStyle(.yellow)
+                    }
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
                 }
             }
 

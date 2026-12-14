@@ -58,14 +58,14 @@ struct VisitCheckInControl: View {
                     Text("Locating…").foregroundStyle(.secondary)
                 }
             case .within(let distance):
-                Label("Within Range · \(Int(distance.rounded())) m away", systemImage: "location.circle.fill")
+                Label("Within Range · \(DistanceText.format(distance)) away", systemImage: "location.circle.fill")
                     .foregroundStyle(.green)
                 Button("Check In", systemImage: "checkmark.circle.fill", action: checkIn)
                     .buttonStyle(.borderedProminent)
                     .disabled(isSubmitting)
             case .outside(let distance):
-                Label("\(Int(distance.rounded())) m away", systemImage: "location.circle")
-                Text("Move within \(Int(VisitCheckInPolicy.radiusMeters)) m to check in.")
+                Label("\(DistanceText.format(distance)) away", systemImage: "location.circle")
+                Text("Move within \(DistanceText.format(VisitCheckInPolicy.radiusMeters)) to check in.")
                     .font(.footnote).foregroundStyle(.secondary)
                 Button("Check In", systemImage: "checkmark.circle") {}
                     .buttonStyle(.borderedProminent)
