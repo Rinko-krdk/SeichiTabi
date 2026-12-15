@@ -65,13 +65,16 @@ struct WorkSearch: View {
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Clear search")
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.leading, 14)
+        .padding(.trailing, query.isEmpty ? 14 : 2)
+        .frame(minHeight: 44)
         .background(.regularMaterial, in: Capsule())
         .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08)))
     }
@@ -79,28 +82,32 @@ struct WorkSearch: View {
     // MARK: - Selected work
 
     private func selectedWorkIndicator(_ work: AtlasWork) -> some View {
-        HStack(alignment: .top, spacing: 8) {
+        HStack(spacing: 8) {
             WorkCoverIcon(workID: work.id, media: model.media, covers: model.covers,
                           size: CGSize(width: 20, height: 26), cornerRadius: 4)
-            Text(work.title)
-                .font(.subheadline.weight(.medium))
-                .fixedSize(horizontal: false, vertical: true)
-            Text("· \(work.points.count) Spots")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize()
+            VStack(alignment: .leading, spacing: 2) {
+                Text(work.title)
+                    .font(.subheadline.weight(.medium))
+                    .lineLimit(2)
+                Text(work.points.count == 1 ? "1 location" : "\(work.points.count) locations")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Spacer(minLength: 0)
             Button {
                 model.filter.workID = nil
             } label: {
                 Image(systemName: "xmark.circle.fill")
                     .foregroundStyle(.secondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
             .accessibilityLabel("Clear selected work")
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.leading, 12)
+        .padding(.trailing, 2)
+        .padding(.vertical, 4)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.06)))
     }

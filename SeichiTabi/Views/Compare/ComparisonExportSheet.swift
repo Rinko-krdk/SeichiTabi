@@ -59,13 +59,11 @@ struct ComparisonExportSheet: View {
                                 saving = true
                                 Task { await save(file) }
                             } label: {
-                                Image(systemName: "square.and.arrow.down")
-                                    .font(.system(size: 22, weight: .semibold))
+                                Label("Save to Photos", systemImage: "square.and.arrow.down")
+                                    .frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.borderedProminent)
-                            .buttonBorderShape(.circle)
                             .disabled(saving || saved)
-                            .accessibilityLabel("Save to Photos")
                             Spacer(minLength: 0)
                         }
                         .listRowSeparator(.hidden)
@@ -95,8 +93,9 @@ struct ComparisonExportSheet: View {
             if saving {
                 ZStack {
                     Color.black.opacity(0.2).ignoresSafeArea()
-                    ProgressView()
-                        .controlSize(.large)
+                    ProgressView("Saving to Photos…")
+                        .padding()
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
                 }
                 .transition(.opacity)
             }

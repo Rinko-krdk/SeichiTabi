@@ -255,7 +255,7 @@ struct AtlasMapView: View {
         } else {
             Image(systemName: "film")
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Color(uiColor: .systemBackground))
         }
     }
 

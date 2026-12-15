@@ -36,7 +36,12 @@ struct AnimeView: View {
                     let results = AtlasFilter().search(index.works, query: query)
                     Section("Works") {
                         if results.isEmpty {
-                            Text("No matching works").foregroundStyle(.secondary)
+                            if query.isEmpty {
+                                Label("No works available", systemImage: "books.vertical")
+                                    .foregroundStyle(.secondary)
+                            } else {
+                                ContentUnavailableView.search(text: query)
+                            }
                         }
                         ForEach(results) { work in
                             NavigationLink {
@@ -45,11 +50,11 @@ struct AnimeView: View {
                                 HStack(spacing: 12) {
                                     WorkCoverIcon(workID: work.id, media: model.media, covers: model.covers)
                                     VStack(alignment: .leading, spacing: 4) {
-                                        Text(work.title)
+                                        Text(work.title).font(.body.weight(.medium))
                                         if let title = work.localizedTitle, title != work.title {
                                             Text(title).font(.subheadline).foregroundStyle(.secondary)
                                         }
-                                        Text("\(work.points.count) locations")
+                                        Text(work.points.count == 1 ? "1 location" : "\(work.points.count) locations")
                                             .font(.caption).foregroundStyle(.secondary)
                                     }
                                 }
@@ -58,6 +63,12 @@ struct AnimeView: View {
                     }
                 } else if model.isLoading {
                     ProgressView("Loading catalogue")
+                } else if !model.isRefreshing && model.refreshError == nil {
+                    ContentUnavailableView {
+                        Label("Catalogue unavailable", systemImage: "books.vertical")
+                    } description: {
+                        Text(model.indexError ?? "No catalogue is available on this device.")
+                    }
                 }
             }
             .searchable(text: $query, prompt: "Search works")
@@ -84,7 +95,12 @@ struct AnimeView: View {
         }
         return Section("Favorites") {
             if saved.isEmpty {
-                Text("No favorite places").foregroundStyle(.secondary)
+                if query.isEmpty {
+                    ContentUnavailableView("No favorite places", systemImage: "heart",
+                                           description: Text("Mark a location as a favorite in Atlas."))
+                } else {
+                    ContentUnavailableView.search(text: query)
+                }
             }
             ForEach(saved) { place in
                 NavigationLink {
@@ -152,6 +168,8 @@ private struct AnimeSpotRow: View {
                         Image(decorative: preview, scale: displayScale)
                             .resizable()
                             .scaledToFill()
+                    } else {
+                        Image(systemName: "photo").foregroundStyle(.secondary)
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 8))

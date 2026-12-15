@@ -6,6 +6,10 @@ struct CollectionView: View {
     @Query(sort: \Guide.name) private var guides: [Guide]
     @Query(sort: \SavedPlace.name) private var places: [SavedPlace]
 
+    private enum Segment { case guides, saved, visited }
+
+    @State private var segment: Segment = .guides
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showNewGuide = false
     @State private var showNewPlace = false
     @State private var deleteError: String?
@@ -14,15 +18,58 @@ struct CollectionView: View {
     private var visited: [SavedPlace] { places.filter(\.isVisited) }
     private var custom: [SavedPlace] { places.filter(\.isCustom) }
 
+    // Only two rows are shown. Avoid sorting the entire library on every update.
+    private var recentPlaces: [SavedPlace] {
+        guard let newest = places.max(by: { $0.createdAt < $1.createdAt }) else { return [] }
+        let previous = places.lazy.filter { $0.id != newest.id }.max { $0.createdAt < $1.createdAt }
+        return [newest, previous].compactMap { $0 }
+    }
+
     var body: some View {
         NavigationStack {
-            List {
-                favoritesSection
-                visitedSection
-                guidesSection
-                allPlacesSection
-                customSection
+            VStack(spacing: 0) {
+                Picker("Collection", selection: $segment) {
+                    Text("Guides").tag(Segment.guides)
+                    Text("Saved").tag(Segment.saved)
+                    Text("Visited").tag(Segment.visited)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 8)
+
+                List {
+                    switch segment {
+                    case .guides:
+                        guidesSection
+                        if !places.isEmpty {
+                            Section {
+                                ForEach(recentPlaces) { place in
+                                    placeLink(place)
+                                }
+                            } header: {
+                                HStack {
+                                    Text("Recently saved")
+                                    Spacer()
+                                    if places.count > 2 {
+                                        Button("See All") { segment = .saved }
+                                            .accessibilityLabel("See all saved places")
+                                    }
+                                }
+                            }
+                        }
+                    case .saved:
+                        favoritesSection
+                        allPlacesSection
+                        customSection
+                    case .visited:
+                        visitedSection
+                    }
+                }
+                .listStyle(.insetGrouped)
+                .contentMargins(.top, 8, for: .scrollContent)
+                .id(segment)
             }
+            .background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle("Collection")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -49,9 +96,7 @@ struct CollectionView: View {
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(favorites) { place in
-                    NavigationLink { PlaceDetailView(place: place) } label: {
-                        placeRow(place)
-                    }
+                    placeLink(place)
                 }
             }
         }
@@ -64,16 +109,14 @@ struct CollectionView: View {
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(visited) { place in
-                    NavigationLink { PlaceDetailView(place: place) } label: {
-                        placeRow(place)
-                    }
+                    placeLink(place)
                 }
             }
         }
     }
 
     private var guidesSection: some View {
-        Section("My Guides") {
+        Section {
             if guides.isEmpty {
                 Text("Create a guide to collect places.")
                     .foregroundStyle(.secondary)
@@ -101,9 +144,7 @@ struct CollectionView: View {
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(places) { place in
-                    NavigationLink { PlaceDetailView(place: place) } label: {
-                        placeRow(place)
-                    }
+                    placeLink(place)
                 }
             }
         }
@@ -116,9 +157,7 @@ struct CollectionView: View {
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(custom) { place in
-                    NavigationLink { PlaceDetailView(place: place) } label: {
-                        placeRow(place)
-                    }
+                    placeLink(place)
                 }
             }
         }
@@ -128,13 +167,13 @@ struct CollectionView: View {
         HStack(spacing: 12) {
             Image(systemName: "map")
                 .font(.title3)
-                .foregroundStyle(.blue)
+                .foregroundStyle(Color.accentColor)
                 .frame(width: 44, height: 44)
-                .background(Color.blue.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                .background(Color(uiColor: .tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
             VStack(alignment: .leading, spacing: 4) {
-                Text(guide.name)
-                Text("\(guide.entries.count) places")
-                    .font(.caption)
+                Text(guide.name).font(.body.weight(.medium))
+                Text(guide.entries.count == 1 ? "1 place" : "\(guide.entries.count) places")
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
                 if let note = guide.note, !note.isEmpty {
                     Text(note)
@@ -144,6 +183,14 @@ struct CollectionView: View {
                 }
             }
         }
+        .padding(.vertical, 4)
+    }
+
+    private func placeLink(_ place: SavedPlace) -> some View {
+        NavigationLink { PlaceDetailView(place: place) } label: {
+            placeRow(place)
+                .padding(.vertical, 4)
+        }
     }
 
     private func placeRow(_ place: SavedPlace) -> some View {
@@ -151,17 +198,21 @@ struct CollectionView: View {
             Image(systemName: place.isVisited ? "checkmark.circle.fill" : "mappin.circle")
                 .foregroundStyle(place.isVisited ? .green : .secondary)
                 .frame(width: 24)
+                .accessibilityLabel(place.isVisited ? "Visited" : "Not visited")
             VStack(alignment: .leading, spacing: 4) {
-                Text(place.name)
+                Text(place.name).font(.body.weight(.medium))
                 if let work = place.sourceAnimeTitle, !work.isEmpty {
                     Text(work)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
-                HStack(spacing: 8) {
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                    : AnyLayout(HStackLayout(spacing: 8))
+                layout {
                     if place.isFavorite {
                         Label("Favorite", systemImage: "star.fill")
-                            .foregroundStyle(.yellow)
+                            .foregroundStyle(.secondary)
                     }
                     if place.isCustom {
                         Text("Custom")

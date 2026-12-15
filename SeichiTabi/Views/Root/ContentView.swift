@@ -47,7 +47,6 @@ struct ContentView: View {
                 }
                 .tag(Tab.settings)
         }
-        .tint(.blue)
         .preferredColorScheme(appearance.colorScheme)
     }
 }

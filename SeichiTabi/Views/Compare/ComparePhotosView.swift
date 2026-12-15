@@ -74,6 +74,7 @@ struct ComparePhotosView: View {
                         model.swapOrder()
                     }
                     .disabled(!model.canCompare)
+                    .sensoryFeedback(.selection, trigger: model.state.imageOrder)
 
                     Toggle("Include Information Footer", isOn: $model.state.includesFooter)
 

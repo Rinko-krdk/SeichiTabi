@@ -55,7 +55,7 @@ struct SavedPlaceCard: View {
     private var thumbnail: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 12)
-                .fill(Color.blue.opacity(0.12))
+                .fill(Color.accentColor.opacity(0.12))
             if let data = place.photoData {
                 PlacePhotoPreview(data: data, maxPixels: 360).scaledToFill()
             } else {

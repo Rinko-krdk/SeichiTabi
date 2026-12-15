@@ -52,10 +52,10 @@ struct PlaceConnectorRow: View {
                     Image(systemName: "location.north.fill")
                 }
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(.blue)
+                .foregroundStyle(Color.accentColor)
                 .padding(.horizontal, 13)
                 .padding(.vertical, 9)
-                .background(Color.blue.opacity(0.12), in: Capsule())
+                .background(Color.accentColor.opacity(0.12), in: Capsule())
             }
             .buttonStyle(.borderless)
         }
