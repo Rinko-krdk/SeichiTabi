@@ -12,69 +12,76 @@ struct AnimeView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                if model.network != nil {
-                    Section("Catalogue") {
-                        Button("Refresh Catalogue", systemImage: "arrow.clockwise") {
-                            Task { await model.refresh(force: true) }
-                        }
-                        .disabled(model.isLoading || model.isRefreshing)
-                        if model.isRefreshing {
-                            ProgressView(model.index == nil ? "Downloading map locations" : "Checking for updates")
-                        }
-                        if let error = model.refreshError {
-                            Text(error).foregroundStyle(.secondary)
-                        }
+            workList
+                .scrollDismissesKeyboard(.interactively)
+                .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
+                            prompt: "Search works")
+                .navigationTitle("Anime")
+                .navigationBarTitleDisplayMode(.large)
+                .navigationDestination(item: $selectedWorkID) { id in
+                    if let work = model.index?.worksByID[id] {
+                        workDetail(work)
                     }
                 }
-                Section {
-                    Toggle("Favorites Only", isOn: $favoritesOnly)
-                }
-                if model.index != nil {
-                    if !favoritesOnly && model.filter.workID != nil { filters }
-                    let results = model.animeWorks(matching: query, favoritesOnly: favoritesOnly)
-                    Section(favoritesOnly ? "Favorites" : "Works") {
-                        if results.isEmpty {
-                            if favoritesOnly && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                                ContentUnavailableView("No favorite works", systemImage: "heart",
-                                                       description: Text("Tap the heart beside a work to add it here."))
-                            } else if query.isEmpty {
-                                Label("No works available", systemImage: "books.vertical")
-                                    .foregroundStyle(.secondary)
-                            } else {
-                                ContentUnavailableView.search(text: query)
-                            }
-                        }
-                        ForEach(results) { work in
-                            HStack(spacing: 8) {
-                                Button {
-                                    selectedWorkID = work.id
-                                } label: {
-                                    workLabel(work)
-                                }
-                                .buttonStyle(.plain)
-                                WorkFavoriteButton(work: work, model: model)
-                            }
-                        }
+                .task { await model.loadIndex() }
+        }
+    }
+
+    private var workList: some View {
+        List {
+            Section {
+                Toggle("Favorites Only", isOn: $favoritesOnly)
+            }
+            if model.network != nil {
+                Section("Catalogue") {
+                    Button("Refresh Catalogue", systemImage: "arrow.clockwise") {
+                        Task { await model.refresh(force: true) }
                     }
-                } else if model.isLoading {
-                    ProgressView("Loading catalogue")
-                } else if !model.isRefreshing && model.refreshError == nil {
-                    ContentUnavailableView {
-                        Label("Catalogue unavailable", systemImage: "books.vertical")
-                    } description: {
-                        Text(model.indexError ?? "No catalogue is available on this device.")
+                    .disabled(model.isLoading || model.isRefreshing)
+                    if model.isRefreshing {
+                        ProgressView(model.index == nil ? "Downloading map locations" : "Checking for updates")
+                    }
+                    if let error = model.refreshError {
+                        Text(error).foregroundStyle(.secondary)
                     }
                 }
             }
-            .searchable(text: $query, prompt: "Search works")
-            .navigationTitle("Anime")
-            .navigationDestination(item: $selectedWorkID) { id in
-                if let work = model.index?.worksByID[id] {
-                    workDetail(work)
+            if model.index != nil {
+                if !favoritesOnly && model.filter.workID != nil { filters }
+                let results = model.animeWorks(matching: query, favoritesOnly: favoritesOnly)
+                Section(favoritesOnly ? "Favorites" : "Works") {
+                    if results.isEmpty {
+                        if favoritesOnly && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            ContentUnavailableView("No favorite works", systemImage: "heart",
+                                                   description: Text("Tap the heart beside a work to add it here."))
+                        } else if query.isEmpty {
+                            Label("No works available", systemImage: "books.vertical")
+                                .foregroundStyle(.secondary)
+                        } else {
+                            ContentUnavailableView.search(text: query)
+                        }
+                    }
+                    ForEach(results) { work in
+                        HStack(spacing: 8) {
+                            Button {
+                                selectedWorkID = work.id
+                            } label: {
+                                workLabel(work)
+                            }
+                            .buttonStyle(.plain)
+                            WorkFavoriteButton(work: work, model: model)
+                        }
+                    }
+                }
+            } else if model.isLoading {
+                ProgressView("Loading catalogue")
+            } else if !model.isRefreshing && model.refreshError == nil {
+                ContentUnavailableView {
+                    Label("Catalogue unavailable", systemImage: "books.vertical")
+                } description: {
+                    Text(model.indexError ?? "No catalogue is available on this device.")
                 }
             }
-            .task { await model.loadIndex() }
         }
     }
 
