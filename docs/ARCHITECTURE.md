@@ -25,7 +25,7 @@ Relationships and delete rules:
 
 `SavedPlace` is independent of guides. Its `atlasKey` is derived from `anitabiBangumiID` and `anitabiPointID`; custom places have no key. The service reuses an existing place for the same key, so an Atlas place has one local identity across Atlas favorite, Anime, guides and visits. No database unique constraint is used; the service performs the lookup and creation on the main actor.
 
-`isFavorite` is the single favorite state. `isVisited` is computed from `visitLogs.isEmpty`, not stored. Deleting the last visit therefore returns the place to not visited. Guide membership does not affect either state.
+`SavedPlace.isFavorite` is the single favorite state for places. `isVisited` is computed from `visitLogs.isEmpty`, not stored. Deleting the last visit therefore returns the place to not visited. Guide membership does not affect either state.
 
 The place snapshot stores the name, coordinate, work title, source labels and remote image URL needed when the Atlas catalogue is unavailable. The full Atlas catalogue is never imported into SwiftData.
 
@@ -53,7 +53,9 @@ Deleting a saved place runs in a separate ModelContext, cascades its visits and 
 
 Atlas and Anime use `AtlasCatalogueStore`, `AnitabiAtlasClient`, `AtlasLocalMedia`, `AtlasWorkCovers` and the optional Debug public-screenshot fallback. Atlas reads cached coordinates first in every configuration. A bundled Debug sample can seed or repair that shared cache; Release does not bundle the sample or enable static downloads. Detail shards and screenshots stay outside SwiftData. Network work covers are decoded to 128 px thumbnails, held in an in-memory `NSCache`, and persisted as JPEGs under `Caches/AtlasCovers` keyed by work ID so covers survive relaunch without re-downloading.
 
-The Atlas place card's Favorite action calls `SavedPlaceService.toggleFavorite`; Add to Guide ensures the same `SavedPlace` and creates a `GuidePlace`; Check In opens the shared foreground location flow. A place already saved is reused rather than duplicated; a failed identity fetch aborts creation. Available image/source metadata fills existing snapshot fields without replacing personal edits. The card links to `PlaceDetailView` for personal photos and editing. The Favorite state is read from `SavedPlace`, not UserDefaults. Anime queries favorite saved places for Favorites Only.
+The Atlas place card's Favorite action calls `SavedPlaceService.toggleFavorite`; Add to Guide ensures the same `SavedPlace` and creates a `GuidePlace`; Check In opens the shared foreground location flow. A place already saved is reused rather than duplicated; a failed identity fetch aborts creation. Available image/source metadata fills existing snapshot fields without replacing personal edits. The card links to `PlaceDetailView` for personal photos and editing. The Favorite state is read from `SavedPlace`, not UserDefaults. Collection exposes favorite places independently of favorite works.
+
+Anime Favorites Only intersects catalogue search with the shared `AtlasViewModel.favoriteWorkIDs` set. The list and detail buttons toggle the same work ID. UserDefaults stores only IDs under `animeFavoriteWorkIDs.v1`, independent of SwiftData, library backups and catalogue availability.
 
 `AnimeView` owns the work browser and spot list. `AtlasViewModel.spotThumbnail` resolves bundled artwork, authorized catalogue images or the Debug public fallback. `AtlasLocalMedia` shares one 320 px preview pipeline across visible rows and filtered markers. Concurrent loads share a task. Remote previews use a 16 MB memory cache and atomic JPEG writes under `Caches/AtlasSpotThumbnails` keyed by spot and URL. A local lookup preserves public titles and cache keys across launches. Batched oldest-first trimming targets 100 MB. Cache loss affects only previews.
 

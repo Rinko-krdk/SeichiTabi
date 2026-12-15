@@ -8,6 +8,7 @@ struct AnimeView: View {
 
     @State private var query = ""
     @State private var favoritesOnly = false
+    @State private var selectedWorkID: Int?
 
     var body: some View {
         NavigationStack {
@@ -29,14 +30,15 @@ struct AnimeView: View {
                 Section {
                     Toggle("Favorites Only", isOn: $favoritesOnly)
                 }
-                if favoritesOnly {
-                    favoriteLocations
-                } else if let index = model.index {
-                    if model.filter.workID != nil { filters }
-                    let results = AtlasFilter().search(index.works, query: query)
-                    Section("Works") {
+                if model.index != nil {
+                    if !favoritesOnly && model.filter.workID != nil { filters }
+                    let results = model.animeWorks(matching: query, favoritesOnly: favoritesOnly)
+                    Section(favoritesOnly ? "Favorites" : "Works") {
                         if results.isEmpty {
-                            if query.isEmpty {
+                            if favoritesOnly && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                ContentUnavailableView("No favorite works", systemImage: "heart",
+                                                       description: Text("Tap the heart beside a work to add it here."))
+                            } else if query.isEmpty {
                                 Label("No works available", systemImage: "books.vertical")
                                     .foregroundStyle(.secondary)
                             } else {
@@ -44,20 +46,14 @@ struct AnimeView: View {
                             }
                         }
                         ForEach(results) { work in
-                            NavigationLink {
-                                workDetail(work)
-                            } label: {
-                                HStack(spacing: 12) {
-                                    WorkCoverIcon(workID: work.id, media: model.media, covers: model.covers)
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(work.title).font(.body.weight(.medium))
-                                        if let title = work.localizedTitle, title != work.title {
-                                            Text(title).font(.subheadline).foregroundStyle(.secondary)
-                                        }
-                                        Text(work.points.count == 1 ? "1 location" : "\(work.points.count) locations")
-                                            .font(.caption).foregroundStyle(.secondary)
-                                    }
+                            HStack(spacing: 8) {
+                                Button {
+                                    selectedWorkID = work.id
+                                } label: {
+                                    workLabel(work)
                                 }
+                                .buttonStyle(.plain)
+                                WorkFavoriteButton(work: work, model: model)
                             }
                         }
                     }
@@ -73,6 +69,11 @@ struct AnimeView: View {
             }
             .searchable(text: $query, prompt: "Search works")
             .navigationTitle("Anime")
+            .navigationDestination(item: $selectedWorkID) { id in
+                if let work = model.index?.worksByID[id] {
+                    workDetail(work)
+                }
+            }
             .task { await model.loadIndex() }
         }
     }
@@ -86,35 +87,20 @@ struct AnimeView: View {
         }
     }
 
-    private var favoriteLocations: some View {
-        let saved = savedPlaces.filter { place in
-            place.isFavorite
-                && (query.isEmpty
-                    || place.name.localizedStandardContains(query)
-                    || (place.sourceAnimeTitle?.localizedStandardContains(query) ?? false))
-        }
-        return Section("Favorites") {
-            if saved.isEmpty {
-                if query.isEmpty {
-                    ContentUnavailableView("No favorite places", systemImage: "heart",
-                                           description: Text("Mark a location as a favorite in Atlas."))
-                } else {
-                    ContentUnavailableView.search(text: query)
+    private func workLabel(_ work: AtlasWork) -> some View {
+        HStack(spacing: 12) {
+            WorkCoverIcon(workID: work.id, media: model.media, covers: model.covers)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(work.title).font(.body.weight(.medium))
+                if let title = work.localizedTitle, title != work.title {
+                    Text(title).font(.subheadline).foregroundStyle(.secondary)
                 }
-            }
-            ForEach(saved) { place in
-                NavigationLink {
-                    PlaceDetailView(place: place)
-                } label: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(place.name)
-                        if let work = place.sourceAnimeTitle, !work.isEmpty {
-                            Text(work).font(.subheadline).foregroundStyle(.secondary)
-                        }
-                    }
-                }
+                Text(work.points.count == 1 ? "1 location" : "\(work.points.count) locations")
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 
     private func workDetail(_ work: AtlasWork) -> some View {
@@ -139,6 +125,32 @@ struct AnimeView: View {
         }
         .navigationTitle(work.title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                WorkFavoriteButton(work: work, model: model)
+            }
+        }
+    }
+}
+
+private struct WorkFavoriteButton: View {
+    let work: AtlasWork
+    let model: AtlasViewModel
+
+    var body: some View {
+        let saved = model.favoriteWorkIDs.contains(work.id)
+        Button {
+            model.toggleFavoriteWork(work.id)
+            UISelectionFeedbackGenerator().selectionChanged()
+        } label: {
+            Image(systemName: saved ? "heart.fill" : "heart")
+                .foregroundStyle(saved ? Color.accentColor : Color.secondary)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(saved ? "Remove \(work.title) from favorites" : "Add \(work.title) to favorites")
+        .accessibilityAddTraits(saved ? .isSelected : [])
     }
 }
 

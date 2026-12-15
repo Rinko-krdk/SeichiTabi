@@ -17,9 +17,29 @@ final class AtlasViewModel {
     private(set) var detailRevision = 0
     var filter = AtlasFilter()
 
-    init(store: AtlasCatalogueStore = .local(), network: AnitabiAtlasClient? = .authorizedPreview()) {
+    private static let favoriteWorksKey = "animeFavoriteWorkIDs.v1"
+    private let defaults: UserDefaults
+    private(set) var favoriteWorkIDs: Set<Int>
+
+    init(store: AtlasCatalogueStore = .local(), network: AnitabiAtlasClient? = .authorizedPreview(),
+         defaults: UserDefaults = .standard) {
         self.store = store
         self.network = network
+        self.defaults = defaults
+        favoriteWorkIDs = Set(defaults.array(forKey: Self.favoriteWorksKey) as? [Int] ?? [])
+    }
+
+    func toggleFavoriteWork(_ id: Int) {
+        if !favoriteWorkIDs.insert(id).inserted {
+            favoriteWorkIDs.remove(id)
+        }
+        defaults.set(favoriteWorkIDs.sorted(), forKey: Self.favoriteWorksKey)
+    }
+
+    func animeWorks(matching query: String, favoritesOnly: Bool) -> [AtlasWork] {
+        guard let index else { return [] }
+        let works = favoritesOnly ? index.works.filter { favoriteWorkIDs.contains($0.id) } : index.works
+        return AtlasFilter().search(works, query: query)
     }
 
     func spotThumbnail(for id: AnitabiSourceKey, record: AtlasSpotDetail?,

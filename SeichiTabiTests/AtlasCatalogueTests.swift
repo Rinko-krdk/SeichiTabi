@@ -1,9 +1,44 @@
 import Foundation
 import MapKit
+import Observation
 import Testing
 @testable import SeichiTabi
 
 struct AtlasCatalogueTests {
+    @Test @MainActor func workFavoritesPersistAndIntersectSearchByID() async throws {
+        let suite = "AnimeFavorites-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let fixture = try AtlasFixture()
+        defer { fixture.cleanUp() }
+        let store = AtlasCatalogueStore(directory: fixture.cache, bundledIndexURL: fixture.index)
+        let model = AtlasViewModel(store: store, network: nil, defaults: defaults)
+        await model.loadIndex()
+        #expect(model.animeWorks(matching: "", favoritesOnly: true).isEmpty)
+        model.toggleFavoriteWork(22759)
+        #expect(model.favoriteWorkIDs == [22759])
+        #expect(model.animeWorks(matching: " 花开伊吕波 ", favoritesOnly: true).map(\.id) == [22759])
+        #expect(model.animeWorks(matching: "unmatched", favoritesOnly: true).isEmpty)
+        #expect(model.animeWorks(matching: "", favoritesOnly: false).count == 2)
+        model.toggleFavoriteWork(49892)
+        let restored = AtlasViewModel(store: store, network: nil,
+                                      defaults: try #require(UserDefaults(suiteName: suite)))
+        await restored.loadIndex()
+        #expect(restored.favoriteWorkIDs == [22759, 49892])
+        await confirmation("Detail toggle invalidates the filtered work list") { changed in
+            withObservationTracking {
+                _ = restored.animeWorks(matching: "", favoritesOnly: true)
+            } onChange: {
+                changed()
+            }
+            restored.toggleFavoriteWork(22759)
+        }
+        #expect(restored.animeWorks(matching: "", favoritesOnly: true).map(\.id) == [49892])
+        restored.toggleFavoriteWork(49892)
+        #expect(restored.animeWorks(matching: "", favoritesOnly: true).isEmpty)
+        #expect(AtlasViewModel(store: store, network: nil, defaults: defaults).favoriteWorkIDs.isEmpty)
+    }
+
     @Test func indexAndDetailsJoinByCompositeIdentityAndFallBackWithoutDetails() async throws {
         let fixture = try AtlasFixture()
         defer { fixture.cleanUp() }
